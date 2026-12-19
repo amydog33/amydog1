@@ -286,7 +286,7 @@ export function ShortcutSiteView({
               <span className="text-[11px] text-[#8fa39a]">
                 {hostMode === 'direct'
                   ? '本应用已内置 /netbox.sh 直链路由，脚本自包含且按命令行变量本地生成配置'
-                  : '只建一个公开仓库放进 22 个文件，同时获得一键命令 + 你的专属快捷网页（无需私有库）'}
+                  : '只建一个仓库放进 24 个文件，同时获得一键命令 + 你的专属快捷网页（已含防爬虫屏蔽）'}
               </span>
             </div>
 
@@ -869,7 +869,7 @@ export function ShortcutSiteView({
                 <p>
                   {hostMode === 'direct'
                     ? '外部 VPS 拉取预览地址若遇登录拦截，发布公开链接或切到「单一公开 GitHub 仓库」模式即可。'
-                    : '把 ZIP 里的 22 个文件传到你的单个公开仓库并开启 GitHub Pages，即可同时托管一键脚本与快捷网页。'}
+                    : '把 ZIP 里的 24 个文件传到你的仓库并开启 GitHub Pages，即可同时托管一键脚本与快捷网页。'}
                 </p>
               </div>
             </section>

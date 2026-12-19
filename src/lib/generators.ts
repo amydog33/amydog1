@@ -2325,6 +2325,22 @@ export function generateAllFiles(config: NetBoxKitConfig): GeneratedFile[] {
       '完整中文说明文档：一键部署、7 个快捷命令与 GitHub Pages 快捷站发布教程。',
       buildReadme(config),
     ),
+    makeFile(
+      'robots.txt',
+      'robots.txt',
+      '完整性与审计',
+      'text',
+      '禁止全部搜索引擎与公开爬虫抓取、收录本站点内容。',
+      'User-agent: *\nDisallow: /\n',
+    ),
+    makeFile(
+      '.nojekyll',
+      '.nojekyll',
+      '完整性与审计',
+      'text',
+      'GitHub Pages 静态直出标记文件（跳过 Jekyll 构建并避免目录泄露）。',
+      '',
+    ),
   ];
 
   const manifestFile = makeFile(
@@ -2332,7 +2348,7 @@ export function generateAllFiles(config: NetBoxKitConfig): GeneratedFile[] {
     'manifest.sha256',
     '完整性与审计',
     'text',
-    '全部 21 个仓库文件的真实 SHA-256 校验清单（由浏览器实时计算）。',
+    '全部 23 个仓库文件的真实 SHA-256 校验清单（由浏览器实时计算）。',
     buildManifest(coreFiles, config),
   );
 

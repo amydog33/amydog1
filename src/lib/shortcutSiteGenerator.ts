@@ -53,6 +53,8 @@ export function buildStandaloneShortcutHtml(config: NetBoxKitConfig): string {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
+  <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet" />
   <title>NetBoxKit — 命令工作台</title>
   <style>
     :root {

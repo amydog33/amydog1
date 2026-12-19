@@ -139,7 +139,7 @@ docker compose ps`;
         <ol className="mt-8 space-y-10 pb-12">
           <li>
             <h2 className="text-base font-semibold text-slate-900">
-              01. 推送 22 个文件到你的私有仓库并托管快捷网站
+              01. 推送 24 个文件到你的仓库并托管快捷网站
             </h2>
             <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
               仓库已包含独立快捷站 <button type="button" onClick={() => onInspectFile('index.html')} className="font-mono text-xs text-blue-700 hover:underline">index.html</button> 与自动化审计 <button type="button" onClick={() => onInspectFile('.github/workflows/verify.yml')} className="font-mono text-xs text-blue-700 hover:underline">verify.yml</button>。推送后可在 GitHub 仓库 <strong className="font-semibold text-slate-900">Settings → Pages</strong> 选择 <code className="rounded bg-slate-200/70 px-1 py-0.5 font-mono text-xs">main</code> 分支发布你的专属快捷网站。

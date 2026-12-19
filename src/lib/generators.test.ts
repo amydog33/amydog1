@@ -91,7 +91,7 @@ test('one-click command builder and paste-back parser round-trip accurately', ()
   assert.equal(parsed.config.repoBranch, 'v2.0.0');
 });
 
-test('generateAllFiles outputs full 22-file NetBoxKit repo with zero third-party refs', () => {
+test('generateAllFiles outputs full 24-file NetBoxKit repo with zero third-party refs', () => {
   const cfg = {
     ...DEFAULT_CONFIG,
     repoUrl: 'https://github.com/myorg/my-netboxkit',
@@ -110,7 +110,7 @@ test('generateAllFiles outputs full 22-file NetBoxKit repo with zero third-party
     sspt: { enabled: true, port: 27444 },
   };
   const files = generateAllFiles(cfg);
-  assert.equal(files.length, 22);
+  assert.equal(files.length, 24);
 
   const requiredPaths = [
     'index.html',
@@ -135,6 +135,8 @@ test('generateAllFiles outputs full 22-file NetBoxKit repo with zero third-party
     '.github/workflows/verify.yml',
     'manifest.sha256',
     'README.md',
+    'robots.txt',
+    '.nojekyll',
   ];
   for (const p of requiredPaths) {
     assert.ok(files.some((f) => f.path === p), `Missing ${p}`);
@@ -268,8 +270,11 @@ test('DEFAULT_CONFIG starts completely blank and generated files use dark theme 
   const html = files.find((f) => f.path === 'index.html')!.content;
   assert.ok(html.includes('color-scheme: dark;'));
   assert.ok(html.includes('--bg: #0b110f;'));
+  assert.ok(html.includes('noindex, nofollow'));
   assert.ok(html.includes("document.querySelectorAll('[data-port]')"));
   assert.equal(/\bchecked\s*\/>/.test(html.replace(/name="tool"[^>]*>/g, '')), false);
+  const robots = files.find((f) => f.path === 'robots.txt')!.content;
+  assert.ok(robots.includes('Disallow: /'));
 
   const sh = files.find((f) => f.path === 'netbox.sh')!.content;
   assert.equal(sh.includes('vlpt:-443'), false);

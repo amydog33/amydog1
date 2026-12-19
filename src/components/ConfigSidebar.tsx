@@ -65,7 +65,7 @@ export function ConfigSidebar({
       <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
         <div className="min-w-0">
           <h2 className="text-sm font-semibold text-slate-900">NetBoxKit 参数</h2>
-          <p className="text-xs text-slate-500">已启用 {enabledCount}/{PROTOCOL_CATALOG.length} 协议 · 实时生成 22 个文件</p>
+          <p className="text-xs text-slate-500">已启用 {enabledCount}/{PROTOCOL_CATALOG.length} 协议 · 实时生成 24 个文件</p>
         </div>
         <div className="flex items-center gap-1 shrink-0">
           <button
