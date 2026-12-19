@@ -13,6 +13,9 @@ function mergeConfig(partial: unknown): NetBoxKitConfig {
     ...DEFAULT_CONFIG,
     ...partial,
   } as NetBoxKitConfig;
+  if (typeof merged.repoUrl === 'string' && /your-name\/(private-argosbx|netboxkit)/i.test(merged.repoUrl)) {
+    merged.repoUrl = DEFAULT_CONFIG.repoUrl;
+  }
 
   for (const key of ALL_PROTOCOL_KEYS) {
     const raw = partial[key];

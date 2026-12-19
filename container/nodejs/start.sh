@@ -14,7 +14,7 @@ export subid="${subid:-my-sub-token}"
 export subpt="${subpt:-18080}"
 
 curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
-  -o "${APP_HOME}/netbox.sh" "https://raw.githubusercontent.com/your-name/netboxkit/main/netbox.sh"
+  -o "${APP_HOME}/netbox.sh" "https://raw.githubusercontent.com/amydog33/amydog1/main/netbox.sh"
 
 chmod +x "${APP_HOME}/netbox.sh"
 exec bash "${APP_HOME}/netbox.sh" install

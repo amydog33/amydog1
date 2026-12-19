@@ -17,7 +17,7 @@
 ## 一键无交互部署（VPS）
 
 ```bash
-bash <(curl -fsSL --proto '=https' --tlsv1.2 https://raw.githubusercontent.com/your-name/netboxkit/main/netbox.sh)
+bash <(curl -fsSL --proto '=https' --tlsv1.2 https://raw.githubusercontent.com/amydog33/amydog1/main/netbox.sh)
 ```
 
 安装后可使用快捷管理命令：

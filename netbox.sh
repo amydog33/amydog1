@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # NetBoxKit - 自控 Xray + sing-box + Cloudflare Argo + 15种WARP组合脚本
-# 自控仓库: https://github.com/your-name/netboxkit
+# 自控仓库: https://github.com/amydog33/amydog1
 # 分支/标签: main
 # 支持快捷子命令: list | del | upx | ups | upa | res | rep | install | status
 # 原则：严格 TLS 1.2+、固定官方 Release 版本、SHA-256 校验、零第三方个人域名
@@ -9,8 +9,8 @@ set -euo pipefail
 IFS=$'\n\t'
 
 # ---------- 默认变量（支持通过环境变量覆盖，与 netboxkit 一键命令开箱即用） ----------
-readonly REPO_URL="https://github.com/your-name/netboxkit"
-readonly REPO_RAW_BASE="${REPO_RAW_BASE:-https://raw.githubusercontent.com/your-name/netboxkit/main}"
+readonly REPO_URL="https://github.com/amydog33/amydog1"
+readonly REPO_RAW_BASE="${REPO_RAW_BASE:-https://raw.githubusercontent.com/amydog33/amydog1/main}"
 readonly CMD_ALIAS="nbk"
 
 readonly XRAY_VERSION="${XRAY_VERSION:-v26.10.31}"

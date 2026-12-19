@@ -3,7 +3,7 @@
 # 完全自控版本，仅拉取你私有仓库中的 netbox.sh
 set -euo pipefail
 
-export REPO_RAW_BASE="https://raw.githubusercontent.com/your-name/netboxkit/main"
+export REPO_RAW_BASE="https://raw.githubusercontent.com/amydog33/amydog1/main"
 export vmpt="${vmpt:-8003}"
 export argo="${argo:-vmpt}"
 export argo_mode="temp"

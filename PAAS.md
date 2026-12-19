@@ -1,6 +1,6 @@
 # SAP / PaaS 容器环境部署说明（自控版）
 
-本文件对应 NetBoxKit 的容器 / PaaS 部署分支脚本，全部脚本均仅指向你自己的私有仓库 `https://github.com/your-name/netboxkit`。
+本文件对应 NetBoxKit 的容器 / PaaS 部署分支脚本，全部脚本均仅指向你自己的私有仓库 `https://github.com/amydog33/amydog1`。
 
 ## 脚本说明
 
@@ -14,5 +14,5 @@
 ## 快速启动
 
 ```bash
-bash <(curl -fsSL --proto '=https' --tlsv1.2 https://raw.githubusercontent.com/your-name/netboxkit/main/paasnbh.sh)
+bash <(curl -fsSL --proto '=https' --tlsv1.2 https://raw.githubusercontent.com/amydog33/amydog1/main/paasnbh.sh)
 ```

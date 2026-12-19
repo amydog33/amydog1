@@ -170,7 +170,7 @@ export interface SavedProfile {
 export const CLOUDFLARE_WARP_PUBLIC_KEY = 'bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=';
 
 export const DEFAULT_CONFIG: NetBoxKitConfig = {
-  repoUrl: 'https://github.com/your-name/netboxkit',
+  repoUrl: 'https://github.com/amydog33/amydog1',
   repoBranch: 'main',
   commandAlias: 'nbk',
   commandTool: 'curl',
