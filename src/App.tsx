@@ -159,11 +159,7 @@ export default function App() {
   const isShortcut = activeView === 'shortcut';
 
   return (
-    <div
-      className={`flex min-h-screen flex-col ${
-        isShortcut ? 'bg-[#0b1120] text-slate-100' : 'bg-slate-50 text-slate-900'
-      }`}
-    >
+    <div className="flex min-h-screen flex-col bg-[#f4f2ec] text-[#16201c]">
       <TopBar
         activeView={activeView}
         onChangeView={setActiveView}
@@ -236,7 +232,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-50 rounded-md border border-slate-700 bg-slate-900 px-4 py-2.5 text-xs font-medium text-white shadow-lg"
+          className="fixed bottom-5 right-5 z-50 rounded-lg border border-[#2c423b] bg-[#151f1c] px-4 py-2.5 text-xs font-medium text-[#d1fae5] shadow-lg"
         >
           {toastMessage}
         </div>
