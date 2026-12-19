@@ -381,7 +381,7 @@ ensure_local_secrets() {
   chmod 700 "${APP_DIR}"
 
   if [[ -z "${UUID}" ]]; then
-    if [[ -f "${APP_DIR}/uuid" ]]; then
+    if [[ -s "${APP_DIR}/uuid" ]]; then
       UUID="$(cat "${APP_DIR}/uuid")"
     elif [[ -x "${BIN_DIR}/xray" ]]; then
       UUID="$("${BIN_DIR}/xray" uuid)"
@@ -396,16 +396,31 @@ ensure_local_secrets() {
     chmod 600 "${APP_DIR}/uuid"
   fi
 
-  if [[ ! -f "${APP_DIR}/reality.env" ]]; then
-    local keys priv="" pub=""
-    if [[ -x "${BIN_DIR}/xray" ]]; then
+  local REALITY_PRIVATE_KEY="" REALITY_PUBLIC_KEY=""
+  if [[ -f "${APP_DIR}/reality.env" ]]; then
+    # shellcheck source=/dev/null
+    source "${APP_DIR}/reality.env"
+  fi
+  if [[ ( -z "${REALITY_PRIVATE_KEY}" || -z "${REALITY_PUBLIC_KEY}" ) && -x "${BIN_DIR}/xray" ]]; then
+    local keys="" priv="${REALITY_PRIVATE_KEY}" pub="${REALITY_PUBLIC_KEY}"
+    if [[ -n "${priv}" && -z "${pub}" ]]; then
+      keys="$("${BIN_DIR}/xray" x25519 -i "${priv}" 2>/dev/null || true)"
+      pub="$(printf '%s\n' "${keys}" | tr -d '\r' | awk '{l=tolower($0)} l ~ /(password|publickey|public[[:space:]]+key)[^:]*:/ {print $NF; exit}')"
+    fi
+    if [[ -z "${priv}" || -z "${pub}" ]]; then
       keys="$("${BIN_DIR}/xray" x25519)"
-      priv="$(printf '%s\n' "${keys}" | awk '/PrivateKey:|Private key:/ {print $NF}' | head -n1)"
-      pub="$(printf '%s\n' "${keys}" | awk '/Password:|Public key:/ {print $NF}' | head -n1)"
+      priv="$(printf '%s\n' "${keys}" | tr -d '\r' | awk '{l=tolower($0)} l ~ /(privatekey|private[[:space:]]+key)[^:]*:/ {print $NF; exit}')"
+      pub="$(printf '%s\n' "${keys}" | tr -d '\r' | awk '{l=tolower($0)} l ~ /(password|publickey|public[[:space:]]+key)[^:]*:/ {print $NF; exit}')"
     fi
     cat > "${APP_DIR}/reality.env" <<EOF
 REALITY_PRIVATE_KEY="${priv}"
 REALITY_PUBLIC_KEY="${pub}"
+EOF
+    chmod 600 "${APP_DIR}/reality.env"
+  elif [[ ! -f "${APP_DIR}/reality.env" ]]; then
+    cat > "${APP_DIR}/reality.env" <<EOF
+REALITY_PRIVATE_KEY=""
+REALITY_PUBLIC_KEY=""
 EOF
     chmod 600 "${APP_DIR}/reality.env"
   fi

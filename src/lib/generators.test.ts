@@ -283,6 +283,8 @@ test('DEFAULT_CONFIG starts completely blank and generated files use dark theme 
   assert.ok(sh.includes('基础依赖已就绪，跳过系统软件源更新'));
   assert.ok(sh.includes('Acquire::Languages=none'));
   assert.ok(sh.includes('extract_xray_zip'));
+  assert.ok(sh.includes('x25519 -i'));
+  assert.ok(sh.includes('tolower($0)'));
   assert.equal(sh.includes('PYEOF'), false);
 });
 
