@@ -1,0 +1,44 @@
+# 完全自控 Docker Compose（仅使用官方镜像 / 本地 Dockerfile 构建，拒绝第三方打包镜像）
+services:
+  xray:
+    image: ghcr.io/xtls/xray-core:v26.10.31
+    container_name: netboxkit-xray
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    network_mode: host
+    volumes:
+      - ./xray/config.json:/etc/xray/config.json:ro
+    command: ["run", "-c", "/etc/xray/config.json"]
+    # 启用端口:
+    #- "443:443/tcp"
+    #- "8443:8443/tcp"
+
+  sing-box:
+    image: ghcr.io/sagernet/sing-box:v1.13.0
+    container_name: netboxkit-singbox
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    network_mode: host
+    volumes:
+      - ./sing-box/config.json:/etc/sing-box/config.json:ro
+      - ./certs:/etc/netboxkit/certs:ro
+    command: ["run", "-c", "/etc/sing-box/config.json"]
+    # 启用端口:
+    #- "24443:24443/udp"
+    #- "26443:26443/tcp"
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.9.3
+    container_name: netboxkit-argo
+    restart: unless-stopped
+    network_mode: host
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      - TUNNEL_TOKEN=${agk:-}
+    command: tunnel run --no-autoupdate --protocol http2
