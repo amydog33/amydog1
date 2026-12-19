@@ -1,0 +1,6 @@
+{
+  "name": "私域 WARP 工厂",
+  "description": "脱离第三方脚本依赖的自建 Cloudflare WARP 管理脚本与配置生成器，直接生成包含 SHA-256 校验与 GitHub Actions 审计的完整私有仓库文件包。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
