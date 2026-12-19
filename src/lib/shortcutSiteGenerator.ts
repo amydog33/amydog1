@@ -3,8 +3,8 @@ import {
   WARP_COMBO_OPTIONS,
   XRAY_PROTOCOLS,
   type ArgoSbxConfig,
-} from '../types/argosbx';
-import { normalizeRepoRawBase } from './crypto';
+} from '../types/argosbx.ts';
+import { normalizeRepoRawBase } from './crypto.ts';
 
 function escapeHtml(value: string): string {
   return value
@@ -391,7 +391,7 @@ ${warpOpts}
         if (getTool() === 'wget') {
           return prefix + 'bash <(wget -qO- --https-only --secure-protocol=TLSv1_2 ' + SCRIPT_URL + ')' + tail;
         }
-        return prefix + "bash <(curl -Ls --proto '=https' --tlsv1.2 " + SCRIPT_URL + ')' + tail;
+        return prefix + "bash <(curl -fsSL --proto '=https' --tlsv1.2 " + SCRIPT_URL + ')' + tail;
       }
 
       function render() { out.value = buildCmd(''); }

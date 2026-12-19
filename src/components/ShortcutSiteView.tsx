@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Copy, Download, ExternalLink, RotateCcw, Shuffle } from 'lucide-react';
+import { AlertTriangle, Check, Copy, Download, ExternalLink, RotateCcw, Shuffle } from 'lucide-react';
 import {
   SINGBOX_PROTOCOLS,
   WARP_COMBO_OPTIONS,
@@ -16,6 +16,7 @@ import {
   QUICK_ACTIONS,
   buildOneClickCommand,
   buildQuickActionCommand,
+  isPlaceholderRepoUrl,
   parseOneClickCommand,
   type QuickAction,
 } from '../lib/commandBuilder';
@@ -98,7 +99,18 @@ export function ShortcutSiteView({
   onInspectFile,
   onNotify,
 }: ShortcutSiteViewProps) {
-  const computedCmd = useMemo(() => buildOneClickCommand(config), [config]);
+  const [hostMode, setHostMode] = useState<'direct' | 'github'>(() =>
+    isPlaceholderRepoUrl(config.repoUrl) ? 'direct' : 'github',
+  );
+  const currentOrigin =
+    typeof window !== 'undefined' ? window.location.origin : 'https://localhost:3000';
+  const activeDirectOrigin = hostMode === 'direct' ? currentOrigin : undefined;
+
+  const computedCmd = useMemo(
+    () => buildOneClickCommand(config, '', activeDirectOrigin),
+    [config, activeDirectOrigin],
+  );
+  const isPlaceholderRepo = hostMode === 'github' && isPlaceholderRepoUrl(config.repoUrl);
   const [cmdDraft, setCmdDraft] = useState(computedCmd);
   const [copiedCmd, setCopiedCmd] = useState(false);
 
@@ -118,7 +130,7 @@ export function ShortcutSiteView({
   };
 
   const handleQuickAction = async (action: QuickAction) => {
-    const cmd = buildQuickActionCommand(config, action);
+    const cmd = buildQuickActionCommand(config, action, activeDirectOrigin);
     setCmdDraft(cmd);
     await handleCopyCommand(cmd, action === 'rep' ? '已生成并复制 rep 更新命令' : `已复制快捷命令：${cmd}`);
   };
@@ -188,20 +200,57 @@ export function ShortcutSiteView({
             </div>
           </div>
 
-          <div className="mt-3 grid grid-cols-1 gap-2.5 border-t border-slate-800/90 pt-3 sm:grid-cols-[minmax(0,1fr)_140px_120px]">
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-800/90 pt-3">
+            <div className="inline-flex rounded-lg border border-slate-700/80 bg-[#0b1220] p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setHostMode('direct')}
+                className={`rounded-md px-3 py-1 font-medium transition-colors ${
+                  hostMode === 'direct'
+                    ? 'bg-blue-600 text-white'
+                    : 'text-slate-400 hover:text-slate-100'
+                }`}
+              >
+                当前站点直链（免上传一键运行）
+              </button>
+              <button
+                type="button"
+                onClick={() => setHostMode('github')}
+                className={`rounded-md px-3 py-1 font-medium transition-colors ${
+                  hostMode === 'github'
+                    ? 'bg-blue-600 text-white'
+                    : 'text-slate-400 hover:text-slate-100'
+                }`}
+              >
+                私有 GitHub 仓库
+              </button>
+            </div>
+            <span className="text-[11px] text-slate-400">
+              {hostMode === 'direct'
+                ? '本服务已内置 /argosbx.sh 直链路由，脚本自包含且按命令行变量实时生成配置'
+                : '推送全部 22 个文件到你自己的仓库后完全脱离任何外部站点'}
+            </span>
+          </div>
+
+          <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-[minmax(0,1fr)_140px_120px]">
             <div>
               <label htmlFor="sc-repo-url" className="mb-1 block text-[11px] font-medium text-slate-400">
-                自控仓库地址（生成的一键命令与独立快捷站将指向此仓库）
+                {hostMode === 'direct'
+                  ? '当前站点直链脚本地址（切换右侧模式可改为你的私有 GitHub 仓库）'
+                  : '自控仓库地址（生成的一键命令与独立快捷站将指向此仓库）'}
               </label>
               <input
                 id="sc-repo-url"
                 type="url"
-                value={config.repoUrl}
+                readOnly={hostMode === 'direct'}
+                value={hostMode === 'direct' ? `${currentOrigin}/argosbx.sh` : config.repoUrl}
                 onChange={(e) => onChange('repoUrl', e.target.value)}
-                className={`${inputCls} font-mono`}
+                className={`${inputCls} font-mono ${hostMode === 'direct' ? 'text-blue-200 opacity-90' : ''}`}
                 placeholder="https://github.com/your-name/private-argosbx"
               />
-              {errors.repoUrl && <p className="mt-0.5 text-[11px] text-rose-400">{errors.repoUrl}</p>}
+              {hostMode === 'github' && errors.repoUrl && (
+                <p className="mt-0.5 text-[11px] text-rose-400">{errors.repoUrl}</p>
+              )}
             </div>
             <div>
               <label htmlFor="sc-repo-branch" className="mb-1 block text-[11px] font-medium text-slate-400">
@@ -210,9 +259,11 @@ export function ShortcutSiteView({
               <input
                 id="sc-repo-branch"
                 type="text"
+                readOnly={hostMode === 'direct'}
+                disabled={hostMode === 'direct'}
                 value={config.repoBranch}
                 onChange={(e) => onChange('repoBranch', e.target.value)}
-                className={`${inputCls} font-mono`}
+                className={`${inputCls} font-mono ${hostMode === 'direct' ? 'opacity-50 cursor-not-allowed' : ''}`}
               />
             </div>
             <div>
@@ -603,6 +654,24 @@ export function ShortcutSiteView({
             复制下方命令到服务器 SSH 回车一次即可。建议保存该命令，后续可粘贴回这里直接修改配置。
           </h2>
 
+          {isPlaceholderRepo && (
+            <div
+              role="alert"
+              className="mb-3 flex items-start gap-2.5 rounded-lg border border-amber-500/40 bg-amber-950/35 px-3.5 py-2.5 text-xs leading-relaxed text-amber-200"
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
+              <div>
+                <p className="font-semibold text-amber-300">
+                  当前仍为示例占位仓库地址，直接运行会返回 404
+                </p>
+                <p className="mt-0.5 text-amber-100/90">
+                  请先点击右上角「下载全部 ZIP (22)」，将文件推送到你自己的 GitHub 仓库（公开仓库或带 Token 访问），再把顶部仓库地址改为真实地址后再运行；若不想建仓库，也可将压缩包上传到 VPS 后本地解压执行{' '}
+                  <code className="rounded bg-amber-900/50 px-1 py-0.5 font-mono text-[11px]">sudo bash argosbx.sh install</code>。
+                </p>
+              </div>
+            </div>
+          )}
+
           <div className="mb-2.5 flex flex-wrap items-center gap-4 text-xs text-slate-300">
             <span>命令类型选择：</span>
             <label className="inline-flex cursor-pointer items-center gap-1.5">
@@ -681,17 +750,15 @@ export function ShortcutSiteView({
 
           <div className="mt-4 space-y-1 border-t border-slate-800/80 pt-3 text-xs text-slate-400">
             <p>
-              当前指向仓库：
-              <span className="ml-1 font-mono text-blue-300">{config.repoUrl}</span>
-              （分支 <span className="font-mono text-slate-300">{config.repoBranch}</span>）
+              当前脚本直链：
+              <span className="ml-1 font-mono text-blue-300">
+                {hostMode === 'direct' ? `${currentOrigin}/argosbx.sh` : config.repoUrl}
+              </span>
             </p>
             <p>
-              完整套件包含 <span className="font-mono text-slate-300">22</span> 个文件（含独立{' '}
-              <span className="font-mono text-slate-300">index.html</span>、{' '}
-              <span className="font-mono text-slate-300">argosbx.sh</span>、{' '}
-              <span className="font-mono text-slate-300">sap*.sh</span>、{' '}
-              <span className="font-mono text-slate-300">_worker.js</span> 与{' '}
-              <span className="font-mono text-slate-300">manifest.sha256</span>），可点击右上角「下载全部 ZIP」直接推送到你的私有仓库并开启 GitHub Pages。
+              {hostMode === 'direct'
+                ? '脚本已内置完整 Xray / sing-box / Argo / 15 种 WARP 组合配置生成逻辑，单条命令即可执行；若从外部 VPS 拉取本预览地址受登录鉴权拦截，请先发布应用获得公开链接，或切换至「私有 GitHub 仓库」模式。'
+                : '完整套件包含 22 个文件（含独立 index.html、argosbx.sh、sap*.sh、_worker.js 与 manifest.sha256），可点击右上角「下载全部 ZIP」直接推送到你的私有仓库并开启 GitHub Pages。'}
             </p>
           </div>
         </section>

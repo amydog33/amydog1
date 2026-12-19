@@ -73,22 +73,60 @@ export function collectEnvAssignments(config: ArgoSbxConfig): string[] {
   return vars;
 }
 
-export function buildOneClickCommand(config: ArgoSbxConfig, action: '' | 'rep' = ''): string {
-  const rawBase = normalizeRepoRawBase(config.repoUrl, config.repoBranch);
-  const scriptUrl = `${rawBase}/argosbx.sh`;
+export function isPlaceholderRepoUrl(repoUrl: string): boolean {
+  return /your-name\/private-argosbx|example\.com/i.test(repoUrl.trim());
+}
+
+export function isGitHostUrl(repoUrl: string): boolean {
+  try {
+    const u = new URL(repoUrl.trim());
+    return (
+      u.hostname === 'github.com' ||
+      u.hostname.includes('gitlab.com') ||
+      /\/[^/]+\/[^/]+/.test(u.pathname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function resolveScriptUrl(repoUrl: string, branch: string, directOrigin?: string): string {
+  if (directOrigin) {
+    return `${directOrigin.replace(/\/+$/, '')}/argosbx.sh`;
+  }
+  const trimmed = repoUrl.trim().replace(/\/+$/, '');
+  if (!isGitHostUrl(trimmed)) {
+    return `${trimmed}/argosbx.sh`;
+  }
+  return `${normalizeRepoRawBase(trimmed, branch)}/argosbx.sh`;
+}
+
+export function buildOneClickCommand(
+  config: ArgoSbxConfig,
+  action: '' | 'rep' = '',
+  directOrigin?: string,
+): string {
+  const scriptUrl = resolveScriptUrl(config.repoUrl, config.repoBranch, directOrigin);
   const vars = collectEnvAssignments(config);
   const prefix = vars.length > 0 ? `${vars.join(' ')} ` : '';
   const tail = action ? ` ${action}` : '';
 
+  const isHttps = scriptUrl.startsWith('https://');
   if (config.commandTool === 'wget') {
-    return `${prefix}bash <(wget -qO- --https-only --secure-protocol=TLSv1_2 ${scriptUrl})${tail}`;
+    const tlsFlags = isHttps ? ' --https-only --secure-protocol=TLSv1_2' : '';
+    return `${prefix}bash <(wget -qO-${tlsFlags} ${scriptUrl})${tail}`;
   }
-  return `${prefix}bash <(curl -Ls --proto '=https' --tlsv1.2 ${scriptUrl})${tail}`;
+  const tlsFlags = isHttps ? " --proto '=https' --tlsv1.2" : '';
+  return `${prefix}bash <(curl -fsSL${tlsFlags} ${scriptUrl})${tail}`;
 }
 
-export function buildQuickActionCommand(config: ArgoSbxConfig, action: QuickAction): string {
+export function buildQuickActionCommand(
+  config: ArgoSbxConfig,
+  action: QuickAction,
+  directOrigin?: string,
+): string {
   if (action === 'rep') {
-    return buildOneClickCommand(config, 'rep');
+    return buildOneClickCommand(config, 'rep', directOrigin);
   }
   const alias = config.commandAlias.trim() || 'asbx';
   return `${alias} ${action}`;

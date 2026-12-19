@@ -3,15 +3,15 @@ import {
   getWarpCombo,
   type ArgoSbxConfig,
   type GeneratedFile,
-} from '../types/argosbx';
+} from '../types/argosbx.ts';
 import {
   clientIdToReserved,
   encodeBase64Utf8,
   normalizeRepoRawBase,
   sha256Hex,
   utf8ToBytes,
-} from './crypto';
-import { buildStandaloneShortcutHtml } from './shortcutSiteGenerator';
+} from './crypto.ts';
+import { buildStandaloneShortcutHtml } from './shortcutSiteGenerator.ts';
 
 function countLines(text: string): number {
   if (!text) return 0;
@@ -1177,40 +1177,212 @@ EOF
   fi
 }
 
-fetch_private_configs_and_patch() {
-  local tmp_manifest tmp_x tmp_s tmp_sub
-  tmp_manifest="$(mktemp)"
-  tmp_x="$(mktemp)"
-  tmp_s="$(mktemp)"
-  tmp_sub="$(mktemp)"
-  secure_fetch "\${REPO_RAW_BASE}/manifest.sha256" "\${tmp_manifest}"
-  secure_fetch "\${REPO_RAW_BASE}/xray/config.json" "\${tmp_x}"
-  secure_fetch "\${REPO_RAW_BASE}/sing-box/config.json" "\${tmp_s}"
-  secure_fetch "\${REPO_RAW_BASE}/sub-links.txt" "\${tmp_sub}"
-
-  verify_sha256 "\${tmp_x}" "$(grep -E '  xray/config\\.json$' "\${tmp_manifest}" | awk '{print $1}' | head -n1 || true)"
-  verify_sha256 "\${tmp_s}" "$(grep -E '  sing-box/config\\.json$' "\${tmp_manifest}" | awk '{print $1}' | head -n1 || true)"
-
+build_local_configs_and_links() {
   # shellcheck source=/dev/null
   source "\${APP_DIR}/reality.env"
-  local ss_key="" snell_psk=""
+  local ss_key="" snell_psk="" server_ip=""
   [[ -f "\${APP_DIR}/ss2022.key" ]] && ss_key="$(cat "\${APP_DIR}/ss2022.key")"
   [[ -f "\${APP_DIR}/snell.psk" ]] && snell_psk="$(cat "\${APP_DIR}/snell.psk")"
 
-  sed -e "s|<YOUR_UUID>|\${UUID}|g" \\
-      -e "s|<REALITY_PRIVATE_KEY>|\${REALITY_PRIVATE_KEY}|g" \\
-      "\${tmp_x}" > "\${APP_DIR}/xray/config.json"
+  if [[ -n "\${WARP_MODE}" && ! -f "\${APP_DIR}/wgcf-profile.conf" && -x "\${BIN_DIR}/wgcf" ]]; then
+    c_info "未检测到 wgcf-profile.conf，正在为 WARP 本地注册独立免费账号..."
+    (cd "\${APP_DIR}" && wgcf register --accept-tos >/dev/null 2>&1 && wgcf generate >/dev/null 2>&1 && chmod 600 wgcf-account.toml wgcf-profile.conf) || c_warn "WARP 自动注册失败，暂回退直连出站（可稍后重试）。"
+  fi
 
-  sed -e "s|<YOUR_UUID>|\${UUID}|g" \\
-      -e "s|<REALITY_PRIVATE_KEY>|\${REALITY_PRIVATE_KEY}|g" \\
-      -e "s|<SS2022_BASE64_16B_KEY>|\${ss_key}|g" \\
-      -e "s|<SNELL_PSK>|\${snell_psk}|g" \\
-      "\${tmp_s}" > "\${APP_DIR}/sing-box/config.json"
+  server_ip="$(curl --fail --silent --max-time 4 https://api.ipify.org 2>/dev/null || curl --fail --silent --max-time 4 https://ifconfig.me 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}' || echo '<SERVER_IP>')"
 
-  cp "\${tmp_sub}" "\${APP_DIR}/sub-links.txt"
+  mkdir -p "\${APP_DIR}/xray" "\${APP_DIR}/sing-box" "\${APP_DIR}/sub/\${SUB_ID}"
+  APP_DIR="\${APP_DIR}" \\
+  SERVER_IP="\${server_ip}" \\
+  APP_NAME="\${APP_NAME}" \\
+  UUID="\${UUID}" \\
+  REYM="\${REYM}" \\
+  SHORT_ID="\${SHORT_ID}" \\
+  REALITY_PRIVATE_KEY="\${REALITY_PRIVATE_KEY}" \\
+  REALITY_PUBLIC_KEY="\${REALITY_PUBLIC_KEY}" \\
+  SS_KEY="\${ss_key}" \\
+  SNELL_PSK="\${snell_psk}" \\
+  CDNYM="\${CDNYM}" \\
+  CFIP="\${CFIP}" \\
+  IPPZ="\${IPPZ}" \\
+  VLPT="\${VLPT}" XHPT="\${XHPT}" VXPT="\${VXPT}" VWPT="\${VWPT}" XUPT="\${XUPT}" XCPT="\${XCPT}" \\
+  VMPT="\${VMPT}" HYPT="\${HYPT}" HYJPT="\${HYJPT}" TUPT="\${TUPT}" ANPT="\${ANPT}" SNPT="\${SNPT}" NVPT="\${NVPT}" ARPT="\${ARPT}" SSPT="\${SSPT}" SOPT="\${SOPT}" \\
+  ARGO_MODE="\${ARGO_MODE}" ARGO_TARGET="\${ARGO_TARGET}" ARGO_DOMAIN="\${ARGO_DOMAIN}" \\
+  WARP_MODE="\${WARP_MODE}" WARP_ENDPOINT="\${WARP_ENDPOINT}" WARP_MTU="\${WARP_MTU}" \\
+  SUB_ID="\${SUB_ID}" \\
+  python3 - <<'PYEOF'
+import base64, json, os, re, urllib.parse
+
+env = os.environ.get
+app_dir = env("APP_DIR", "/etc/private-argosbx")
+uuid = env("UUID", "")
+reym = env("REYM", "www.microsoft.com") or "www.microsoft.com"
+sid = env("SHORT_ID", "a1b2c3d4") or "a1b2c3d4"
+rpriv = env("REALITY_PRIVATE_KEY", "")
+rpub = env("REALITY_PUBLIC_KEY", "")
+ss_key = env("SS_KEY", "")
+snell_psk = env("SNELL_PSK", "")
+server_ip = env("SERVER_IP", "<SERVER_IP>") or "<SERVER_IP>"
+name = env("APP_NAME", "private-vps") or "private-vps"
+cfip = env("CDNYM", "") or env("CFIP", "www.visa.com.sg") or "www.visa.com.sg"
+ippz = env("IPPZ", "auto")
+argo_mode = env("ARGO_MODE", "off")
+argo_target = env("ARGO_TARGET", "vmpt")
+argo_domain = env("ARGO_DOMAIN", "") or "<TRYCLOUDFLARE_DOMAIN>"
+warp_mode = env("WARP_MODE", "")
+warp_ep = env("WARP_ENDPOINT", "engage.cloudflareclient.com:2408")
+warp_mtu = int(env("WARP_MTU", "1280") or "1280")
+sub_id = env("SUB_ID", "sub") or "sub"
+
+def pnum(key):
+    v = env(key, "").strip()
+    return int(v) if v.isdigit() and 1 <= int(v) <= 65535 else 0
+
+warp_cfg = None
+wgcf_path = os.path.join(app_dir, "wgcf-profile.conf")
+if warp_mode and os.path.isfile(wgcf_path):
+    txt = open(wgcf_path, "r", encoding="utf-8", errors="ignore").read()
+    m_priv = re.search(r"^PrivateKey\\s*=\\s*(.+)$", txt, re.M)
+    m_addr = re.search(r"^Address\\s*=\\s*(.+)$", txt, re.M)
+    m_pub = re.search(r"^PublicKey\\s*=\\s*(.+)$", txt, re.M)
+    if m_priv and m_addr and m_pub:
+        addrs = [a.strip() for a in m_addr.group(1).split(",") if a.strip()]
+        warp_cfg = {"priv": m_priv.group(1).strip(), "addrs": addrs, "pub": m_pub.group(1).strip()}
+
+def pick_addrs(addrs, stack):
+    v4 = [a for a in addrs if "." in a]
+    v6 = [a for a in addrs if ":" in a]
+    if stack == "4": return v4 or addrs
+    if stack == "6": return v6 or addrs
+    return addrs
+
+xray_warp = "4" if "x4" in warp_mode else ("6" if "x6" in warp_mode else ("dual" if "x" in warp_mode else ""))
+sb_warp = "4" if "s4" in warp_mode else ("6" if "s6" in warp_mode else ("dual" if "s" in warp_mode else ""))
+
+x_in = []
+s_in = []
+links = []
+cert_pem = os.path.join(app_dir, "certs/cert.pem")
+cert_key = os.path.join(app_dir, "certs/private.key")
+enc_name = lambda s: urllib.parse.quote(s, safe="")
+
+if pnum("VLPT"):
+    p = pnum("VLPT")
+    x_in.append({"tag":"in-vlpt","listen":"0.0.0.0","port":p,"protocol":"vless","settings":{"clients":[{"id":uuid,"flow":"xtls-rprx-vision"}],"decryption":"none"},"streamSettings":{"network":"tcp","security":"reality","realitySettings":{"show":False,"dest":f"{reym}:443","xver":0,"serverNames":[reym],"privateKey":rpriv,"shortIds":[sid]}},"sniffing":{"enabled":True,"destOverride":["http","tls","quic"]}})
+    links.append(f"vless://{uuid}@{server_ip}:{p}?encryption=none&flow=xtls-rprx-vision&security=reality&sni={reym}&fp=chrome&pbk={rpub}&sid={sid}&type=tcp#{enc_name(name+'-vl-reality')}")
+
+if pnum("XHPT"):
+    p = pnum("XHPT")
+    x_in.append({"tag":"in-xhpt","listen":"0.0.0.0","port":p,"protocol":"vless","settings":{"clients":[{"id":uuid}],"decryption":"none"},"streamSettings":{"network":"xhttp","xhttpSettings":{"path":"/xhttp-reality","mode":"auto"},"security":"reality","realitySettings":{"show":False,"dest":f"{reym}:443","xver":0,"serverNames":[reym],"privateKey":rpriv,"shortIds":[sid]}},"sniffing":{"enabled":True,"destOverride":["http","tls","quic"]}})
+    links.append(f"vless://{uuid}@{server_ip}:{p}?encryption=none&security=reality&sni={reym}&fp=chrome&pbk={rpub}&sid={sid}&type=xhttp&path=%2Fxhttp-reality&mode=auto#{enc_name(name+'-xh-reality')}")
+
+if pnum("VXPT"):
+    p = pnum("VXPT")
+    x_in.append({"tag":"in-vxpt","listen":"127.0.0.1","port":p,"protocol":"vless","settings":{"clients":[{"id":uuid}],"decryption":"none"},"streamSettings":{"network":"xhttp","xhttpSettings":{"path":"/vless-xhttp","mode":"auto"},"security":"none"}})
+    host = argo_domain if (argo_mode != "off" and argo_target == "vxpt") else server_ip
+    lp = 443 if (argo_mode != "off" and argo_target == "vxpt") else p
+    links.append(f"vless://{uuid}@{cfip}:{lp}?encryption=none&security=tls&sni={host}&host={host}&type=xhttp&path=%2Fvless-xhttp&mode=auto#{enc_name(name+'-vx-xhttp')}")
+
+if pnum("VWPT"):
+    p = pnum("VWPT")
+    x_in.append({"tag":"in-vwpt","listen":"127.0.0.1","port":p,"protocol":"vless","settings":{"clients":[{"id":uuid}],"decryption":"none"},"streamSettings":{"network":"ws","wsSettings":{"path":"/vless-ws"},"security":"none"}})
+    host = argo_domain if (argo_mode != "off" and argo_target == "vwpt") else server_ip
+    lp = 443 if (argo_mode != "off" and argo_target == "vwpt") else p
+    links.append(f"vless://{uuid}@{cfip}:{lp}?encryption=none&security=tls&sni={host}&host={host}&type=ws&path=%2Fvless-ws#{enc_name(name+'-vw-ws')}")
+
+if pnum("XUPT"):
+    p = pnum("XUPT")
+    x_in.append({"tag":"in-xupt","listen":"0.0.0.0","port":p,"protocol":"vless","settings":{"clients":[{"id":uuid}],"decryption":"none"},"streamSettings":{"network":"xhttp","xhttpSettings":{"path":"/xhttp-udp","mode":"packet-up"},"security":"tls","tlsSettings":{"alpn":["h3"],"certificates":[{"certificateFile":cert_pem,"keyFile":cert_key}]}}})
+    links.append(f"vless://{uuid}@{server_ip}:{p}?encryption=none&security=tls&sni={reym}&alpn=h3&type=xhttp&path=%2Fxhttp-udp&mode=packet-up#{enc_name(name+'-xu-udp')}")
+
+if pnum("XCPT"):
+    p = pnum("XCPT")
+    x_in.append({"tag":"in-xcpt","listen":"0.0.0.0","port":p,"protocol":"vless","settings":{"clients":[{"id":uuid}],"decryption":"none"},"streamSettings":{"network":"xhttp","xhttpSettings":{"path":"/xhttp-both","mode":"auto"},"security":"tls","tlsSettings":{"alpn":["h3","h2","http/1.1"],"certificates":[{"certificateFile":cert_pem,"keyFile":cert_key}]}}})
+    links.append(f"vless://{uuid}@{server_ip}:{p}?encryption=none&security=tls&sni={reym}&alpn=h3,h2&type=xhttp&path=%2Fxhttp-both&mode=auto#{enc_name(name+'-xc-tcp-udp')}")
+
+if pnum("VMPT"):
+    p = pnum("VMPT")
+    s_in.append({"type":"vmess","tag":"in-vmpt","listen":"127.0.0.1","listen_port":p,"users":[{"uuid":uuid,"alterId":0}],"transport":{"type":"ws","path":"/vmess-ws"}})
+    host = argo_domain if (argo_mode != "off" and argo_target == "vmpt") else server_ip
+    lp = 443 if (argo_mode != "off" and argo_target == "vmpt") else p
+    vm = {"v":"2","ps":f"{name}-vm-ws","add":cfip,"port":str(lp),"id":uuid,"aid":"0","scy":"auto","net":"ws","type":"none","host":host,"path":"/vmess-ws","tls":"tls","sni":host}
+    links.append("vmess://" + base64.b64encode(json.dumps(vm, separators=(",",":")).encode()).decode())
+
+if pnum("HYPT"):
+    p = pnum("HYPT")
+    s_in.append({"type":"hysteria2","tag":"in-hypt","listen":"::","listen_port":p,"users":[{"password":uuid}],"tls":{"enabled":True,"server_name":reym,"alpn":["h3"],"certificate_path":cert_pem,"key_path":cert_key}})
+    mp = env("HYJPT", "").strip()
+    mport_q = f"&mport={urllib.parse.quote(mp, safe='')}" if mp else ""
+    links.append(f"hysteria2://{uuid}@{server_ip}:{p}?insecure=1&sni={reym}{mport_q}#{enc_name(name+'-hy2')}")
+
+if pnum("TUPT"):
+    p = pnum("TUPT")
+    s_in.append({"type":"tuic","tag":"in-tupt","listen":"::","listen_port":p,"users":[{"uuid":uuid,"password":uuid}],"congestion_control":"bbr","tls":{"enabled":True,"server_name":reym,"alpn":["h3"],"certificate_path":cert_pem,"key_path":cert_key}})
+    links.append(f"tuic://{uuid}:{uuid}@{server_ip}:{p}?congestion_control=bbr&alpn=h3&sni={reym}&allow_insecure=1#{enc_name(name+'-tuic5')}")
+
+if pnum("ANPT"):
+    p = pnum("ANPT")
+    s_in.append({"type":"anytls","tag":"in-anpt","listen":"::","listen_port":p,"users":[{"password":uuid}],"tls":{"enabled":True,"server_name":reym,"certificate_path":cert_pem,"key_path":cert_key}})
+    links.append(f"anytls://{uuid}@{server_ip}:{p}?sni={reym}&insecure=1#{enc_name(name+'-anytls')}")
+
+if pnum("SNPT"):
+    p = pnum("SNPT")
+    s_in.append({"type":"snell","tag":"in-snpt","listen":"::","listen_port":p,"psk":snell_psk or uuid[:24],"version":6})
+    links.append(f"snell://{snell_psk or uuid[:24]}@{server_ip}:{p}?version=6#{enc_name(name+'-snell6')}")
+
+if pnum("NVPT"):
+    p = pnum("NVPT")
+    s_in.append({"type":"naive","tag":"in-nvpt","listen":"::","listen_port":p,"users":[{"username":"user","password":uuid}],"tls":{"enabled":True,"server_name":reym,"certificate_path":cert_pem,"key_path":cert_key}})
+    links.append(f"naive+https://user:{uuid}@{server_ip}:{p}#{enc_name(name+'-naive')}")
+
+if pnum("ARPT"):
+    p = pnum("ARPT")
+    s_in.append({"type":"anytls","tag":"in-arpt","listen":"::","listen_port":p,"users":[{"password":uuid}],"tls":{"enabled":True,"server_name":reym,"reality":{"enabled":True,"handshake":{"server":reym,"server_port":443},"private_key":rpriv,"short_id":[sid]}}})
+    links.append(f"anytls://{uuid}@{server_ip}:{p}?security=reality&sni={reym}&pbk={rpub}&sid={sid}#{enc_name(name+'-any-reality')}")
+
+if pnum("SSPT"):
+    p = pnum("SSPT")
+    s_in.append({"type":"shadowsocks","tag":"in-sspt","listen":"::","listen_port":p,"method":"2022-blake3-aes-128-gcm","password":ss_key})
+    ui = base64.b64encode(f"2022-blake3-aes-128-gcm:{ss_key}".encode()).decode()
+    links.append(f"ss://{ui}@{server_ip}:{p}#{enc_name(name+'-ss2022')}")
+
+if pnum("SOPT"):
+    p = pnum("SOPT")
+    s_in.append({"type":"socks","tag":"in-sopt","listen":"127.0.0.1","listen_port":p,"users":[]})
+
+ds = "UseIPv4" if ippz in ("4","ipv4") else ("UseIPv6" if ippz in ("6","ipv6") else "AsIs")
+x_out = [{"tag":"direct","protocol":"freedom","settings":{"domainStrategy":ds}},{"tag":"block","protocol":"blackhole"}]
+x_rules = [{"type":"field","ip":["geoip:private"],"outboundTag":"block"},{"type":"field","protocol":["bittorrent"],"outboundTag":"block"}]
+if warp_cfg and xray_warp:
+    x_out.append({"tag":"warp-out","protocol":"wireguard","settings":{"secretKey":warp_cfg["priv"],"address":pick_addrs(warp_cfg["addrs"],xray_warp),"peers":[{"publicKey":warp_cfg["pub"],"allowedIPs":["0.0.0.0/0","::/0"],"endpoint":warp_ep,"keepAlive":25}],"mtu":warp_mtu,"noKernelTun":True}})
+    x_rules.append({"type":"field","network":"tcp,udp","outboundTag":"warp-out"})
+
+x_doc = {"log":{"loglevel":"warning"},"inbounds":x_in,"outbounds":x_out,"routing":{"domainStrategy":"IPIfNonMatch","rules":x_rules}}
+
+s_rules = [{"action":"sniff"},{"ip_is_private":True,"action":"reject"},{"protocol":"bittorrent","action":"reject"}]
+s_eps = []
+if warp_cfg and sb_warp:
+    ep_host, ep_port = warp_ep.rsplit(":", 1)
+    s_eps.append({"type":"wireguard","tag":"warp-ep","system":False,"address":pick_addrs(warp_cfg["addrs"],sb_warp),"private_key":warp_cfg["priv"],"mtu":warp_mtu,"peers":[{"address":ep_host.strip("[]"),"port":int(ep_port),"public_key":warp_cfg["pub"],"allowed_ips":["0.0.0.0/0","::/0"],"persistent_keepalive_interval":25}]})
+    s_rules.append({"network":["tcp","udp"],"outbound":"warp-ep"})
+
+s_doc = {"log":{"level":"warn","timestamp":True},"inbounds":s_in,"outbounds":[{"type":"direct","tag":"direct"}],"route":{"rules":s_rules,"final":"warp-ep" if s_eps else "direct"}}
+if s_eps:
+    s_doc["endpoints"] = s_eps
+
+open(os.path.join(app_dir, "xray/config.json"), "w", encoding="utf-8").write(json.dumps(x_doc, indent=2) + "\\n")
+open(os.path.join(app_dir, "sing-box/config.json"), "w", encoding="utf-8").write(json.dumps(s_doc, indent=2) + "\\n")
+
+plain = "\\n".join(links)
+b64 = base64.b64encode(plain.encode()).decode() if plain else ""
+open(os.path.join(app_dir, "sub-links.txt"), "w", encoding="utf-8").write(plain + "\\n")
+sub_dir = os.path.join(app_dir, "sub", sub_id)
+os.makedirs(sub_dir, exist_ok=True)
+open(os.path.join(sub_dir, "sub"), "w", encoding="utf-8").write(b64 + "\\n")
+PYEOF
+
   chmod 600 "\${APP_DIR}/xray/config.json" "\${APP_DIR}/sing-box/config.json" "\${APP_DIR}/sub-links.txt"
-  rm -f "\${tmp_manifest}" "\${tmp_x}" "\${tmp_s}" "\${tmp_sub}"
-  c_ok "已写入本地 Xray / sing-box 配置与节点模板"
+  c_ok "已在 VPS 本地动态生成 Xray / sing-box 配置与真实节点订阅"
 }
 
 setup_hy2_port_hopping() {
@@ -1391,8 +1563,10 @@ uninstall_all() {
 }
 
 install_shortcut() {
-  if [[ -f "$0" && "$0" != "\${BIN_DIR}/\${CMD_ALIAS}" ]]; then
+  if [[ -f "$0" && "$0" != "\${BIN_DIR}/\${CMD_ALIAS}" && "$0" != /dev/fd/* ]]; then
     install -m 0755 "$0" "\${BIN_DIR}/\${CMD_ALIAS}"
+  elif [[ ! -x "\${BIN_DIR}/\${CMD_ALIAS}" && -n "\${REPO_RAW_BASE:-}" ]]; then
+    secure_fetch "\${REPO_RAW_BASE}/argosbx.sh" "\${BIN_DIR}/\${CMD_ALIAS}" 2>/dev/null && chmod 0755 "\${BIN_DIR}/\${CMD_ALIAS}" || true
   fi
 }
 
@@ -1403,7 +1577,7 @@ run_install_flow() {
   [[ "\${ARGO_MODE}" != "off" ]] && install_cloudflared
   [[ -n "\${WARP_MODE}" ]] && install_wgcf
   ensure_local_secrets
-  fetch_private_configs_and_patch
+  build_local_configs_and_links
   open_firewall_if_requested
   setup_hy2_port_hopping
   install_services
@@ -1559,7 +1733,7 @@ function buildSapMarkdown(config: ArgoSbxConfig): string {
 ## 快速启动
 
 \`\`\`bash
-bash <(curl -Ls --proto '=https' --tlsv1.2 ${rawBase}/sapsbxh.sh)
+bash <(curl -fsSL --proto '=https' --tlsv1.2 ${rawBase}/sapsbxh.sh)
 \`\`\`
 `;
 }
@@ -1600,7 +1774,7 @@ ${enabledList.length > 0 ? enabledList.join('\n') : '- 暂未启用入站协议'
 ## 一键无交互部署（VPS）
 
 \`\`\`bash
-bash <(curl -Ls --proto '=https' --tlsv1.2 ${rawBase}/argosbx.sh)
+bash <(curl -fsSL --proto '=https' --tlsv1.2 ${rawBase}/argosbx.sh)
 \`\`\`
 
 安装后可使用快捷管理命令：

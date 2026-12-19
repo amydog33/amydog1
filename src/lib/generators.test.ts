@@ -4,6 +4,7 @@ import {
   buildOneClickCommand,
   buildQuickActionCommand,
   parseOneClickCommand,
+  resolveScriptUrl,
 } from './commandBuilder';
 import {
   clientIdToReserved,
@@ -70,7 +71,7 @@ test('one-click command builder and paste-back parser round-trip accurately', ()
   assert.ok(cmd.includes('snpt="27441"'));
   assert.ok(cmd.includes('warp="s4x6"'));
   assert.ok(cmd.includes('agqc="quic"'));
-  assert.ok(cmd.includes("curl -Ls --proto '=https' --tlsv1.2"));
+  assert.ok(cmd.includes("curl -fsSL --proto '=https' --tlsv1.2"));
   assert.ok(cmd.includes('https://raw.githubusercontent.com/alice/my-argosbx/v2.0.0/argosbx.sh'));
   assert.equal(/yonggekkk|xijp\.eu\.org|rwkgyg/i.test(cmd), false);
 
@@ -225,4 +226,20 @@ test('normalizeRepoRawBase and buildZipArchive work cleanly', () => {
   assert.equal(view.getUint32(0, true), 0x04034b50);
   assert.equal(view.getUint32(zip.length - 22, true), 0x06054b50);
   assert.equal(view.getUint16(zip.length - 12, true), 2);
+});
+
+test('direct-origin mode serves self-contained argosbx.sh with protocol-appropriate TLS flags', () => {
+  assert.equal(
+    resolveScriptUrl(DEFAULT_CONFIG.repoUrl, 'main', 'https://my-app.run.app/'),
+    'https://my-app.run.app/argosbx.sh',
+  );
+  const httpsCmd = buildOneClickCommand(DEFAULT_CONFIG, '', 'https://my-app.run.app');
+  assert.ok(httpsCmd.includes("curl -fsSL --proto '=https' --tlsv1.2 https://my-app.run.app/argosbx.sh"));
+  const httpLocalCmd = buildOneClickCommand(DEFAULT_CONFIG, '', 'http://localhost:3000');
+  assert.ok(httpLocalCmd.includes('curl -fsSL http://localhost:3000/argosbx.sh'));
+  assert.equal(httpLocalCmd.includes("--proto '=https'"), false);
+
+  const sh = generateAllFiles(DEFAULT_CONFIG).find((f) => f.path === 'argosbx.sh')!.content;
+  assert.ok(sh.includes('build_local_configs_and_links'));
+  assert.equal(sh.includes('fetch_private_configs_and_patch'), false);
 });
