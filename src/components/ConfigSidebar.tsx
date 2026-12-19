@@ -247,15 +247,25 @@ export function ConfigSidebar({
                   <input
                     aria-label={`${proto.label} 端口`}
                     type="number"
-                    disabled={!val.enabled}
-                    value={val.port}
-                    onChange={(e) => onChange(proto.key, { ...val, port: Number(e.target.value) })}
+                    min={1}
+                    max={65535}
+                    placeholder={proto.placeholder}
+                    value={val.port > 0 ? val.port : ''}
+                    onChange={(e) => {
+                      const raw = e.target.value.trim();
+                      const port = raw === '' ? 0 : Number(raw);
+                      onChange(proto.key, {
+                        ...val,
+                        enabled: raw !== '' ? true : val.enabled,
+                        port: Number.isFinite(port) ? port : 0,
+                      });
+                    }}
                     className={`w-[72px] shrink-0 rounded border px-2 py-1 font-mono text-xs tabular-nums ${
                       val.enabled
                         ? errors[proto.key]
                           ? 'border-red-500 bg-white text-slate-900'
                           : 'border-slate-300 bg-white text-slate-900'
-                        : 'border-slate-200 bg-slate-100 text-slate-400'
+                        : 'border-slate-200 bg-slate-50 text-slate-600'
                     }`}
                   />
                 </div>
@@ -523,15 +533,23 @@ export function ConfigSidebar({
                 />
                 本地订阅 HTTP (127.0.0.1)
               </label>
-              {config.subEnabled && (
-                <input
-                  aria-label="订阅服务端口"
-                  type="number"
-                  value={config.subPort}
-                  onChange={(e) => onChange('subPort', Number(e.target.value))}
-                  className="w-[72px] rounded border border-slate-300 px-2 py-1 font-mono text-xs tabular-nums"
-                />
-              )}
+              <input
+                aria-label="订阅服务端口"
+                type="number"
+                min={1}
+                max={65535}
+                placeholder="18080"
+                value={config.subPort > 0 ? config.subPort : ''}
+                onChange={(e) => {
+                  const raw = e.target.value.trim();
+                  const p = raw === '' ? 0 : Number(raw) || 0;
+                  onChange('subPort', p);
+                  if (raw !== '' && !config.subEnabled) {
+                    onChange('subEnabled', true);
+                  }
+                }}
+                className="w-[72px] rounded border border-slate-300 px-2 py-1 font-mono text-xs tabular-nums"
+              />
             </div>
           </div>
         )}

@@ -224,7 +224,7 @@ export function buildStandaloneShortcutHtml(config: NetBoxKitConfig): string {
       <div class="left">
         <div class="card">
           <h2>代理协议矩阵（6 Xray + 9 sing-box）</h2>
-          <p class="desc">默认全部未勾选，按需勾选协议并填写端口（留空则部署时自动分配随机端口）。</p>
+          <p class="desc">默认全部留空未勾选；直接填端口即自动勾选（仅勾选留空则部署时自动分配随机端口）。</p>
           <div class="proto-grid">
 ${xrayRows}
 ${sbRows}
@@ -493,6 +493,21 @@ ${warpOpts}
         syncTiles();
         render();
         toast('已反向解析粘贴的命令参数');
+      }
+
+      document.querySelectorAll('[data-port]').forEach((inp) => {
+        inp.addEventListener('input', () => {
+          const k = inp.getAttribute('data-port');
+          const chk = document.querySelector('[data-proto="' + k + '"]');
+          if (chk && inp.value.trim() !== '') chk.checked = true;
+        });
+      });
+
+      const subPtEl = document.getElementById('f-subpt');
+      if (subPtEl) {
+        subPtEl.addEventListener('input', () => {
+          if (subPtEl.value.trim() !== '') document.getElementById('f-sub').value = 'yes';
+        });
       }
 
       document.querySelectorAll('input, select').forEach((el) => {

@@ -352,7 +352,7 @@ export function ShortcutSiteView({
                     代理协议矩阵
                   </h2>
                   <p className="mt-0.5 text-[11.5px] text-[#8fa39a]">
-                    默认全部未勾选，按需勾选并填端口（留空则自动随机端口）。
+                    默认全部留空未勾选；直接填端口即自动勾选（仅勾选留空则部署时自动分配随机端口）。
                   </p>
                 </div>
 
@@ -630,6 +630,9 @@ export function ShortcutSiteView({
                       onChange={(e) => {
                         const raw = e.target.value.trim();
                         onChange('subPort', raw === '' ? 0 : Number(raw) || 0);
+                        if (raw !== '' && !config.subEnabled) {
+                          onChange('subEnabled', true);
+                        }
                       }}
                       placeholder="留空默认 18080"
                       className={`${inputCls} font-mono tabular-nums`}

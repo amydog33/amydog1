@@ -694,13 +694,67 @@ setup_hy2_port_hopping() {
   c_ok "已配置 Hysteria2 端口跳跃: ${HYJPT} -> ${HYPT}"
 }
 
-open_firewall_if_requested() {
-  if [[ "${OPEN_ALL_PORTS}" != "yes" ]]; then return 0; fi
-  c_warn "已开启 oap=yes，尝试放行本机防火墙端口（生产环境建议仅放行所需端口）。"
-  if command -v ufw >/dev/null 2>&1; then ufw disable >/dev/null 2>&1 || true; fi
+_fw_allow_port() {
+  local proto="$1" port_spec="$2"
+  [[ -z "${port_spec}" ]] && return 0
+  local ipt_spec="${port_spec//-/:}"
   if command -v iptables >/dev/null 2>&1; then
-    iptables -P INPUT ACCEPT 2>/dev/null || true
-    iptables -P FORWARD ACCEPT 2>/dev/null || true
+    iptables -C INPUT -p "${proto}" --dport "${ipt_spec}" -j ACCEPT 2>/dev/null || \
+      iptables -I INPUT 1 -p "${proto}" --dport "${ipt_spec}" -j ACCEPT 2>/dev/null || true
+  fi
+  if command -v ip6tables >/dev/null 2>&1; then
+    ip6tables -C INPUT -p "${proto}" --dport "${ipt_spec}" -j ACCEPT 2>/dev/null || \
+      ip6tables -I INPUT 1 -p "${proto}" --dport "${ipt_spec}" -j ACCEPT 2>/dev/null || true
+  fi
+  if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -qi 'active'; then
+    ufw allow "${ipt_spec}/${proto}" >/dev/null 2>&1 || true
+  fi
+  if command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; then
+    firewall-cmd --add-port="${port_spec//:/-}/${proto}" >/dev/null 2>&1 || true
+  fi
+}
+
+open_firewall_if_requested() {
+  if [[ "${OPEN_ALL_PORTS}" == "yes" ]]; then
+    c_warn "已开启 oap=yes，放行全部本机防火墙入站规则（注意生产安全）。"
+    if command -v ufw >/dev/null 2>&1; then ufw disable >/dev/null 2>&1 || true; fi
+    if command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; then
+      systemctl stop firewalld >/dev/null 2>&1 || true
+    fi
+    if command -v iptables >/dev/null 2>&1; then
+      iptables -P INPUT ACCEPT 2>/dev/null || true
+      iptables -P FORWARD ACCEPT 2>/dev/null || true
+      iptables -F INPUT 2>/dev/null || true
+      iptables -F FORWARD 2>/dev/null || true
+    fi
+    if command -v ip6tables >/dev/null 2>&1; then
+      ip6tables -P INPUT ACCEPT 2>/dev/null || true
+      ip6tables -P FORWARD ACCEPT 2>/dev/null || true
+      ip6tables -F INPUT 2>/dev/null || true
+      ip6tables -F FORWARD 2>/dev/null || true
+    fi
+    return 0
+  fi
+
+  local p opened=""
+  for p in "${VLPT}" "${XHPT}" "${XCPT}" "${ANPT}" "${SNPT}" "${ARPT}" "${SSPT}"; do
+    [[ -n "${p}" ]] && { _fw_allow_port tcp "${p}"; opened="${opened} ${p}/tcp"; }
+  done
+  for p in "${XUPT}" "${XCPT}" "${HYPT}" "${TUPT}" "${NVPT}" "${SSPT}"; do
+    [[ -n "${p}" ]] && { _fw_allow_port udp "${p}"; opened="${opened} ${p}/udp"; }
+  done
+  if [[ -n "${HYPT}" && -n "${HYJPT}" ]]; then
+    local IFS=' '
+    local tok
+    for tok in ${HYJPT}; do
+      if [[ "${tok}" =~ ^[0-9]+([:-][0-9]+)?$ ]]; then
+        _fw_allow_port udp "${tok}"
+        opened="${opened} ${tok}/udp"
+      fi
+    done
+  fi
+  if [[ -n "${opened}" ]]; then
+    c_ok "已在本机防火墙自动放行端口:${opened}"
   fi
 }
 
@@ -751,7 +805,8 @@ EOF
   systemctl daemon-reload
   if (( X_IN_COUNT > 0 )); then
     if "${BIN_DIR}/xray" run -test -c "${APP_DIR}/xray/config.json"; then
-      systemctl enable --now netboxkit-xray.service
+      systemctl enable netboxkit-xray.service >/dev/null 2>&1 || true
+      systemctl restart netboxkit-xray.service
     else
       c_warn "Xray 配置校验未通过，已跳过启动 netboxkit-xray 服务。"
     fi
@@ -762,7 +817,8 @@ EOF
 
   if (( S_IN_COUNT > 0 )); then
     if "${BIN_DIR}/sing-box" check -c "${APP_DIR}/sing-box/config.json"; then
-      systemctl enable --now netboxkit-singbox.service
+      systemctl enable netboxkit-singbox.service >/dev/null 2>&1 || true
+      systemctl restart netboxkit-singbox.service
     else
       c_warn "sing-box 配置校验未通过，已跳过启动 netboxkit-singbox 服务。"
     fi
@@ -813,7 +869,8 @@ NoNewPrivileges=true
 WantedBy=multi-user.target
 EOF
       systemctl daemon-reload
-      systemctl enable --now netboxkit-argo.service
+      systemctl enable netboxkit-argo.service >/dev/null 2>&1 || true
+      systemctl restart netboxkit-argo.service
     fi
   else
     systemctl disable --now netboxkit-argo.service 2>/dev/null || true
@@ -848,7 +905,8 @@ WantedBy=multi-user.target
 EOF
       mkdir -p "${APP_DIR}/sub/${SUB_ID}"
       systemctl daemon-reload
-      systemctl enable --now netboxkit-sub.service
+      systemctl enable netboxkit-sub.service >/dev/null 2>&1 || true
+      systemctl restart netboxkit-sub.service
       c_ok "本地订阅服务仅监听 127.0.0.1:${SUB_PORT}/${SUB_ID}/"
     fi
   else
@@ -878,6 +936,17 @@ show_nodes_and_status() {
   if [[ -f "${APP_DIR}/sub-links.txt" ]]; then
     echo "--- 节点模板 ---"
     cat "${APP_DIR}/sub-links.txt"
+  fi
+  if command -v ss >/dev/null 2>&1; then
+    local active_ports=() p
+    for p in "${VLPT}" "${XHPT}" "${VXPT}" "${VWPT}" "${XUPT}" "${XCPT}" "${VMPT}" "${HYPT}" "${TUPT}" "${ANPT}" "${SNPT}" "${NVPT}" "${ARPT}" "${SSPT}" "${SOPT}"; do
+      [[ -n "${p}" ]] && active_ports+=("${p}")
+    done
+    if (( ${#active_ports[@]} > 0 )); then
+      echo "--- 本地监听端口检查 ---"
+      ss -tuln 2>/dev/null | grep -E ":($(join_csv "|" "${active_ports[@]}"))([[:space:]]|$)" || c_warn "未检测到预设端口处于监听状态，请查看 systemctl status netboxkit-xray netboxkit-singbox"
+      echo "[提示] 若公网仍不通，请在云厂商控制台安全组/防火墙（如 Oracle Cloud VCN / 阿里云 / 腾讯云）放行对应端口。"
+    fi
   fi
   echo "--- 出口 Cloudflare Trace ---"
   curl --fail --silent --max-time 6 https://www.cloudflare.com/cdn-cgi/trace | grep -E '^(ip|loc|warp|colo)=' || true

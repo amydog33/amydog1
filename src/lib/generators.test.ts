@@ -268,6 +268,7 @@ test('DEFAULT_CONFIG starts completely blank and generated files use dark theme 
   const html = files.find((f) => f.path === 'index.html')!.content;
   assert.ok(html.includes('color-scheme: dark;'));
   assert.ok(html.includes('--bg: #0b110f;'));
+  assert.ok(html.includes("document.querySelectorAll('[data-port]')"));
   assert.equal(/\bchecked\s*\/>/.test(html.replace(/name="tool"[^>]*>/g, '')), false);
 
   const sh = files.find((f) => f.path === 'netbox.sh')!.content;
@@ -285,6 +286,8 @@ test('DEFAULT_CONFIG starts completely blank and generated files use dark theme 
   assert.ok(sh.includes('extract_xray_zip'));
   assert.ok(sh.includes('x25519 -i'));
   assert.ok(sh.includes('tolower($0)'));
+  assert.ok(sh.includes('_fw_allow_port'));
+  assert.ok(sh.includes('systemctl restart netboxkit-xray.service'));
   assert.equal(sh.includes('PYEOF'), false);
 });
 
