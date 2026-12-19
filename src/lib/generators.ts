@@ -1,4 +1,9 @@
-import type { ArgoSbxConfig, GeneratedFile } from '../types/argosbx';
+import {
+  ALL_PROTOCOL_KEYS,
+  getWarpCombo,
+  type ArgoSbxConfig,
+  type GeneratedFile,
+} from '../types/argosbx';
 import {
   clientIdToReserved,
   encodeBase64Utf8,
@@ -6,6 +11,7 @@ import {
   sha256Hex,
   utf8ToBytes,
 } from './crypto';
+import { buildStandaloneShortcutHtml } from './shortcutSiteGenerator';
 
 function countLines(text: string): number {
   if (!text) return 0;
@@ -68,12 +74,21 @@ function getArgoTargetPath(config: ArgoSbxConfig): string {
   return '/vmess-ws';
 }
 
+function selectWarpAddrs(config: ArgoSbxConfig, stack: 'dual' | 'v4' | 'v6'): string[] {
+  const v4 = config.warpIpv4.trim();
+  const v6 = config.warpIpv6.trim();
+  if (stack === 'v4') return v4 ? [v4] : [];
+  if (stack === 'v6') return v6 ? [v6] : [];
+  return [v4, v6].filter(Boolean);
+}
+
 function buildXrayConfig(config: ArgoSbxConfig): string {
   const uuid = resolveUuid(config);
   const reym = config.reym.trim() || 'www.microsoft.com';
   const sid = config.shortId.trim() || 'a1b2c3d4';
   const reserved = resolveReserved(config);
-  const warpAddrs = [config.warpIpv4.trim(), config.warpIpv6.trim()].filter(Boolean);
+  const warpCombo = getWarpCombo(config.warpMode);
+  const warpAddrs = selectWarpAddrs(config, warpCombo.xrayWarp === 'none' ? 'dual' : warpCombo.xrayWarp);
 
   const inbounds: Record<string, unknown>[] = [];
 
@@ -166,10 +181,59 @@ function buildXrayConfig(config: ArgoSbxConfig): string {
     });
   }
 
-  const useWarpInXray =
-    config.warpMode === 'split-media' ||
-    config.warpMode === 'all-xray' ||
-    config.warpMode === 'all-both';
+  if (config.xupt.enabled) {
+    inbounds.push({
+      tag: 'in-xupt-xhttp-udp',
+      listen: '0.0.0.0',
+      port: config.xupt.port,
+      protocol: 'vless',
+      settings: {
+        clients: [{ id: uuid }],
+        decryption: 'none',
+      },
+      streamSettings: {
+        network: 'xhttp',
+        xhttpSettings: { path: '/xhttp-udp', mode: 'packet-up' },
+        security: 'tls',
+        tlsSettings: {
+          alpn: ['h3'],
+          certificates: [
+            {
+              certificateFile: '/etc/private-argosbx/certs/cert.pem',
+              keyFile: '/etc/private-argosbx/certs/private.key',
+            },
+          ],
+        },
+      },
+    });
+  }
+
+  if (config.xcpt.enabled) {
+    inbounds.push({
+      tag: 'in-xcpt-xhttp-tcp-udp',
+      listen: '0.0.0.0',
+      port: config.xcpt.port,
+      protocol: 'vless',
+      settings: {
+        clients: [{ id: uuid }],
+        decryption: 'none',
+      },
+      streamSettings: {
+        network: 'xhttp',
+        xhttpSettings: { path: '/xhttp-both', mode: 'auto' },
+        security: 'tls',
+        tlsSettings: {
+          alpn: ['h3', 'h2', 'http/1.1'],
+          certificates: [
+            {
+              certificateFile: '/etc/private-argosbx/certs/cert.pem',
+              keyFile: '/etc/private-argosbx/certs/private.key',
+            },
+          ],
+        },
+      },
+    });
+  }
 
   const outbounds: Record<string, unknown>[] = [
     {
@@ -187,7 +251,7 @@ function buildXrayConfig(config: ArgoSbxConfig): string {
     { tag: 'block', protocol: 'blackhole' },
   ];
 
-  if (useWarpInXray) {
+  if (warpCombo.xrayWarp !== 'none') {
     outbounds.push({
       tag: 'warp-out',
       protocol: 'wireguard',
@@ -214,13 +278,7 @@ function buildXrayConfig(config: ArgoSbxConfig): string {
     { type: 'field', protocol: ['bittorrent'], outboundTag: 'block' },
   ];
 
-  if (config.warpMode === 'split-media') {
-    rules.push({
-      type: 'field',
-      domain: ['geosite:openai', 'geosite:netflix', 'geosite:anthropic'],
-      outboundTag: 'warp-out',
-    });
-  } else if (config.warpMode === 'all-xray' || config.warpMode === 'all-both') {
+  if (warpCombo.xrayWarp !== 'none') {
     rules.push({
       type: 'field',
       network: 'tcp,udp',
@@ -233,7 +291,12 @@ function buildXrayConfig(config: ArgoSbxConfig): string {
     inbounds,
     outbounds,
     routing: {
-      domainStrategy: 'IPIfNonMatch',
+      domainStrategy:
+        warpCombo.xrayWarp === 'v4'
+          ? 'ForceIPv4'
+          : warpCombo.xrayWarp === 'v6'
+            ? 'ForceIPv6'
+            : 'IPIfNonMatch',
       rules,
     },
   };
@@ -244,8 +307,10 @@ function buildXrayConfig(config: ArgoSbxConfig): string {
 function buildSingboxConfig(config: ArgoSbxConfig): string {
   const uuid = resolveUuid(config);
   const reym = config.reym.trim() || 'www.microsoft.com';
+  const sid = config.shortId.trim() || 'a1b2c3d4';
   const reserved = resolveReserved(config);
-  const warpAddrs = [config.warpIpv4.trim(), config.warpIpv6.trim()].filter(Boolean);
+  const warpCombo = getWarpCombo(config.warpMode);
+  const warpAddrs = selectWarpAddrs(config, warpCombo.sbWarp === 'none' ? 'dual' : warpCombo.sbWarp);
   const { host: warpHost, port: warpPort } = splitHostPort(config.warpEndpoint);
 
   const inbounds: Record<string, unknown>[] = [];
@@ -315,6 +380,53 @@ function buildSingboxConfig(config: ArgoSbxConfig): string {
     });
   }
 
+  if (config.snpt.enabled) {
+    inbounds.push({
+      type: 'snell',
+      tag: 'in-snpt-snell-v6',
+      listen: '::',
+      listen_port: config.snpt.port,
+      psk: '<SNELL_PSK>',
+      version: 6,
+    });
+  }
+
+  if (config.nvpt.enabled) {
+    inbounds.push({
+      type: 'naive',
+      tag: 'in-nvpt-naive',
+      listen: '::',
+      listen_port: config.nvpt.port,
+      users: [{ username: 'user', password: uuid }],
+      tls: {
+        enabled: true,
+        server_name: reym,
+        certificate_path: '/etc/private-argosbx/certs/cert.pem',
+        key_path: '/etc/private-argosbx/certs/private.key',
+      },
+    });
+  }
+
+  if (config.arpt.enabled) {
+    inbounds.push({
+      type: 'anytls',
+      tag: 'in-arpt-any-reality',
+      listen: '::',
+      listen_port: config.arpt.port,
+      users: [{ password: uuid }],
+      tls: {
+        enabled: true,
+        server_name: reym,
+        reality: {
+          enabled: true,
+          handshake: { server: reym, server_port: 443 },
+          private_key: '<REALITY_PRIVATE_KEY>',
+          short_id: [sid],
+        },
+      },
+    });
+  }
+
   if (config.sspt.enabled) {
     inbounds.push({
       type: 'shadowsocks',
@@ -336,13 +448,8 @@ function buildSingboxConfig(config: ArgoSbxConfig): string {
     });
   }
 
-  const useWarpInSb =
-    config.warpMode === 'split-media' ||
-    config.warpMode === 'all-singbox' ||
-    config.warpMode === 'all-both';
-
   const endpoints: Record<string, unknown>[] = [];
-  if (useWarpInSb) {
+  if (warpCombo.sbWarp !== 'none') {
     endpoints.push({
       type: 'wireguard',
       tag: 'warp-ep',
@@ -369,12 +476,7 @@ function buildSingboxConfig(config: ArgoSbxConfig): string {
     { protocol: 'bittorrent', action: 'reject' },
   ];
 
-  if (config.warpMode === 'split-media') {
-    rules.push({
-      domain_suffix: ['openai.com', 'chatgpt.com', 'anthropic.com', 'netflix.com'],
-      outbound: 'warp-ep',
-    });
-  } else if (config.warpMode === 'all-singbox' || config.warpMode === 'all-both') {
+  if (warpCombo.sbWarp !== 'none') {
     rules.push({
       network: ['tcp', 'udp'],
       outbound: 'warp-ep',
@@ -387,7 +489,7 @@ function buildSingboxConfig(config: ArgoSbxConfig): string {
     outbounds: [{ type: 'direct', tag: 'direct' }],
     route: {
       rules,
-      final: 'direct',
+      final: warpCombo.sbWarp !== 'none' ? 'warp-ep' : 'direct',
     },
   };
 
@@ -404,7 +506,7 @@ function buildCloudflaredConfig(config: ArgoSbxConfig): string {
 
   if (config.argoMode === 'off') {
     return `# Cloudflare Argo 隧道当前处于关闭状态（argoMode = off）
-# 如需启用，请在左侧面板选择「临时隧道」或「固定隧道（Token）」。
+# 如需启用，请在快捷站或参数面板选择「临时隧道」或「固定隧道」。
 `;
   }
 
@@ -420,7 +522,7 @@ function buildCloudflaredConfig(config: ArgoSbxConfig): string {
 `;
   }
 
-  return `# Cloudflare Argo 固定隧道配置（Zero Trust Dashboard Token 或本地凭据）
+  return `# Cloudflare Argo 固定隧道配置（Zero Trust Dashboard Token）
 # 目标入站: ${config.argoTarget} -> 127.0.0.1:${targetPort} (path: ${targetPath})
 protocol: ${config.argoProtocol}
 no-autoupdate: true
@@ -446,8 +548,10 @@ function buildEnvExample(config: ArgoSbxConfig): string {
     `name="${config.nodeName.trim() || 'private-vps'}"`,
     `uuid="${config.uuid.trim()}"`,
     `reym="${config.reym.trim()}"`,
+    `cdnym="${config.cdnym.trim()}"`,
     `cfip="${config.cfip.trim()}"`,
     `ippz="${config.ippz}"`,
+    `oap="${config.openAllPorts ? 'yes' : 'no'}"`,
     '',
     '# 固定上游官方版本（禁止使用 latest）',
     `XRAY_VERSION="${config.xrayVersion.trim()}"`,
@@ -455,22 +559,27 @@ function buildEnvExample(config: ArgoSbxConfig): string {
     `CLOUDFLARED_VERSION="${config.cloudflaredVersion.trim()}"`,
     `WGCF_VERSION="${config.wgcfVersion.trim()}"`,
     '',
-    '# Xray 核心协议端口（留空表示禁用）',
+    '# Xray 核心协议端口（6 项，留空表示禁用）',
     `vlpt="${config.vlpt.enabled ? config.vlpt.port : ''}"`,
     `xhpt="${config.xhpt.enabled ? config.xhpt.port : ''}"`,
     `vxpt="${config.vxpt.enabled ? config.vxpt.port : ''}"`,
     `vwpt="${config.vwpt.enabled ? config.vwpt.port : ''}"`,
+    `xupt="${config.xupt.enabled ? config.xupt.port : ''}"`,
+    `xcpt="${config.xcpt.enabled ? config.xcpt.port : ''}"`,
     '',
-    '# sing-box 核心协议端口（留空表示禁用）',
+    '# sing-box 核心协议端口（9 项，留空表示禁用）',
     `vmpt="${config.vmpt.enabled ? config.vmpt.port : ''}"`,
     `hypt="${config.hypt.enabled ? config.hypt.port : ''}"`,
     `hyjpt="${config.hypt.enabled ? config.hyjpt.trim() : ''}"`,
     `tupt="${config.tupt.enabled ? config.tupt.port : ''}"`,
     `anpt="${config.anpt.enabled ? config.anpt.port : ''}"`,
+    `snpt="${config.snpt.enabled ? config.snpt.port : ''}"`,
+    `nvpt="${config.nvpt.enabled ? config.nvpt.port : ''}"`,
+    `arpt="${config.arpt.enabled ? config.arpt.port : ''}"`,
     `sspt="${config.sspt.enabled ? config.sspt.port : ''}"`,
     `sopt="${config.sopt.enabled ? config.sopt.port : ''}"`,
     '',
-    '# 本地订阅服务',
+    '# 本地订阅服务（仅绑定 127.0.0.1 回环）',
     `sub="${config.subEnabled ? 'yes' : 'no'}"`,
     `subid="${config.subId.trim()}"`,
     `subpt="${config.subPort}"`,
@@ -482,7 +591,7 @@ function buildEnvExample(config: ArgoSbxConfig): string {
     `agn="${config.argoMode === 'fixed' ? config.argoDomain.trim() : ''}"`,
     `agk="${config.argoToken.trim()}"`,
     '',
-    '# WARP 出站分流',
+    '# WARP 出站组合（支持 "" 与 15 种组合：s/s4/s6/x/x4/x6/sx/s4x4/s6x6/s4x6/s6x4/s4x/s6x/sx4/sx6）',
     `warp="${config.warpMode}"`,
     `WARP_ENDPOINT="${config.warpEndpoint.trim()}"`,
     `WARP_MTU="${config.warpMtu}"`,
@@ -495,7 +604,7 @@ function buildSubLinks(config: ArgoSbxConfig): { plain: string; base64: string }
   const uuid = resolveUuid(config);
   const reym = config.reym.trim() || 'www.microsoft.com';
   const sid = config.shortId.trim() || 'a1b2c3d4';
-  const cfip = config.cfip.trim() || 'www.visa.com.sg';
+  const cfip = config.cdnym.trim() || config.cfip.trim() || 'www.visa.com.sg';
   const prefix = config.nodeName.trim() || 'private-vps';
   const argoHost =
     config.argoMode === 'fixed'
@@ -528,6 +637,16 @@ function buildSubLinks(config: ArgoSbxConfig): { plain: string; base64: string }
       `vless://${uuid}@${cfip}:${port}?encryption=none&security=tls&sni=${target}&host=${target}&type=ws&path=%2Fvless-ws#${encodeURIComponent(`${prefix}-vw-ws`)}`,
     );
   }
+  if (config.xupt.enabled) {
+    links.push(
+      `vless://${uuid}@${host}:${config.xupt.port}?encryption=none&security=tls&sni=${reym}&alpn=h3&type=xhttp&path=%2Fxhttp-udp&mode=packet-up#${encodeURIComponent(`${prefix}-xu-udp`)}`,
+    );
+  }
+  if (config.xcpt.enabled) {
+    links.push(
+      `vless://${uuid}@${host}:${config.xcpt.port}?encryption=none&security=tls&sni=${reym}&alpn=h3,h2&type=xhttp&path=%2Fxhttp-both&mode=auto#${encodeURIComponent(`${prefix}-xc-tcp-udp`)}`,
+    );
+  }
   if (config.vmpt.enabled) {
     const target = config.argoMode !== 'off' && config.argoTarget === 'vmpt' ? argoHost : host;
     const port = config.argoMode !== 'off' && config.argoTarget === 'vmpt' ? 443 : config.vmpt.port;
@@ -549,7 +668,7 @@ function buildSubLinks(config: ArgoSbxConfig): { plain: string; base64: string }
     links.push(`vmess://${encodeBase64Utf8(JSON.stringify(vmessObj))}`);
   }
   if (config.hypt.enabled) {
-    const mport = config.hyjpt.trim() ? `&mport=${config.hyjpt.trim()}` : '';
+    const mport = config.hyjpt.trim() ? `&mport=${encodeURIComponent(config.hyjpt.trim())}` : '';
     links.push(
       `hysteria2://${uuid}@${host}:${config.hypt.port}?insecure=1&sni=${reym}${mport}#${encodeURIComponent(`${prefix}-hy2`)}`,
     );
@@ -564,6 +683,21 @@ function buildSubLinks(config: ArgoSbxConfig): { plain: string; base64: string }
       `anytls://${uuid}@${host}:${config.anpt.port}?sni=${reym}&insecure=1#${encodeURIComponent(`${prefix}-anytls`)}`,
     );
   }
+  if (config.snpt.enabled) {
+    links.push(
+      `snell://<SNELL_PSK>@${host}:${config.snpt.port}?version=6#${encodeURIComponent(`${prefix}-snell6`)}`,
+    );
+  }
+  if (config.nvpt.enabled) {
+    links.push(
+      `naive+https://user:${uuid}@${host}:${config.nvpt.port}#${encodeURIComponent(`${prefix}-naive`)}`,
+    );
+  }
+  if (config.arpt.enabled) {
+    links.push(
+      `anytls://${uuid}@${host}:${config.arpt.port}?security=reality&sni=${reym}&pbk=<REALITY_PUBLIC_KEY>&sid=${sid}#${encodeURIComponent(`${prefix}-any-reality`)}`,
+    );
+  }
   if (config.sspt.enabled) {
     const userInfo = encodeBase64Utf8('2022-blake3-aes-128-gcm:<SS2022_BASE64_16B_KEY>');
     links.push(`ss://${userInfo}@${host}:${config.sspt.port}#${encodeURIComponent(`${prefix}-ss2022`)}`);
@@ -571,9 +705,91 @@ function buildSubLinks(config: ArgoSbxConfig): { plain: string; base64: string }
 
   const plain = links.join('\n');
   return {
-    plain: `# 客户端节点导入模板（部署脚本运行后将自动填入真实密钥、公钥与服务器 IP）\n${plain}\n\n# Base64 订阅内容预览（将以上 URI 编码后供 v2rayN / Shadowrocket / Clash 订阅）\n# ${encodeBase64Utf8(plain)}\n`,
+    plain: `# 客户端节点导入模板（部署脚本运行后将自动填入真实密钥、公钥与服务器 IP）\n${plain}\n\n# Base64 订阅内容预览（供 v2rayN / Shadowrocket / Mihomo / sing-box 订阅）\n# ${encodeBase64Utf8(plain)}\n`,
     base64: encodeBase64Utf8(plain),
   };
+}
+
+function buildWorkerJs(config: ArgoSbxConfig): string {
+  const argoDomain = config.argoDomain.trim() || 'argo.example.com';
+  return `// Cloudflare Workers 自控反代与订阅转发模板（_worker.js）
+// 1:1 复刻 ArgoSBX 的 Workers 入口，指向你自己的自控域名，零第三方域名依赖
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const originHost = env.ORIGIN_HOST || '${argoDomain}';
+
+    // WebSocket 流量代理回源到你的自控 Argo 域名或回源站
+    if (request.headers.get('Upgrade')?.toLowerCase() === 'websocket') {
+      const targetUrl = new URL(request.url);
+      targetUrl.hostname = originHost;
+      targetUrl.protocol = 'https:';
+      return fetch(new Request(targetUrl, request));
+    }
+
+    // 健康检查页（不泄露真实配置与密钥）
+    if (url.pathname === '/' || url.pathname === '/health') {
+      return new Response('Private ArgoSBX Worker Ready', {
+        status: 200,
+        headers: { 'content-type': 'text/plain; charset=utf-8' },
+      });
+    }
+
+    return new Response('Not Found', { status: 404 });
+  },
+};
+`;
+}
+
+function buildPaaSScript(
+  config: ArgoSbxConfig,
+  filename: 'sap.sh' | 'saph.sh' | 'sapsbx.sh' | 'sapsbxh.sh',
+  modeDesc: string,
+  extraEnv: string,
+): string {
+  const rawBase = normalizeRepoRawBase(config.repoUrl, config.repoBranch);
+  return `#!/usr/bin/env bash
+# Private ArgoSBX - ${filename} (${modeDesc})
+# 完全自控版本，仅拉取你私有仓库中的 argosbx.sh
+set -euo pipefail
+
+export REPO_RAW_BASE="${rawBase}"
+${extraEnv}
+
+TMP_SCRIPT="$(mktemp)"
+trap 'rm -f "\${TMP_SCRIPT}"' EXIT
+
+curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \\
+  -o "\${TMP_SCRIPT}" "\${REPO_RAW_BASE}/argosbx.sh"
+
+bash "\${TMP_SCRIPT}" install
+`;
+}
+
+function buildContainerNodeStart(config: ArgoSbxConfig): string {
+  const rawBase = normalizeRepoRawBase(config.repoUrl, config.repoBranch);
+  return `#!/usr/bin/env bash
+# container/nodejs/start.sh — Node.js / PaaS 容器无交互启动脚本（自控版）
+set -euo pipefail
+
+APP_HOME="\${APP_HOME:-/tmp/private-argosbx}"
+mkdir -p "\${APP_HOME}"
+
+export vmpt="\${vmpt:-${config.vmpt.port}}"
+export argo="\${argo:-${config.argoTarget}}"
+export argo_mode="\${argo_mode:-${config.argoMode === 'off' ? 'temp' : config.argoMode}}"
+export agqc="\${agqc:-${config.argoProtocol}}"
+export sub="\${sub:-${config.subEnabled ? 'yes' : 'no'}}"
+export subid="\${subid:-${config.subId.trim() || 'sub'}}"
+export subpt="\${subpt:-${config.subPort}}"
+
+curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \\
+  -o "\${APP_HOME}/argosbx.sh" "${rawBase}/argosbx.sh"
+
+chmod +x "\${APP_HOME}/argosbx.sh"
+exec bash "\${APP_HOME}/argosbx.sh" install
+`;
 }
 
 function buildDockerfile(config: ArgoSbxConfig): string {
@@ -622,11 +838,19 @@ function buildDockerCompose(config: ArgoSbxConfig): string {
   const xrayPorts: string[] = [];
   if (config.vlpt.enabled) xrayPorts.push(`      - "${config.vlpt.port}:${config.vlpt.port}/tcp"`);
   if (config.xhpt.enabled) xrayPorts.push(`      - "${config.xhpt.port}:${config.xhpt.port}/tcp"`);
+  if (config.xupt.enabled) xrayPorts.push(`      - "${config.xupt.port}:${config.xupt.port}/udp"`);
+  if (config.xcpt.enabled) {
+    xrayPorts.push(`      - "${config.xcpt.port}:${config.xcpt.port}/tcp"`);
+    xrayPorts.push(`      - "${config.xcpt.port}:${config.xcpt.port}/udp"`);
+  }
 
   const sbPorts: string[] = [];
   if (config.hypt.enabled) sbPorts.push(`      - "${config.hypt.port}:${config.hypt.port}/udp"`);
   if (config.tupt.enabled) sbPorts.push(`      - "${config.tupt.port}:${config.tupt.port}/udp"`);
   if (config.anpt.enabled) sbPorts.push(`      - "${config.anpt.port}:${config.anpt.port}/tcp"`);
+  if (config.snpt.enabled) sbPorts.push(`      - "${config.snpt.port}:${config.snpt.port}/tcp"`);
+  if (config.nvpt.enabled) sbPorts.push(`      - "${config.nvpt.port}:${config.nvpt.port}/tcp"`);
+  if (config.arpt.enabled) sbPorts.push(`      - "${config.arpt.port}:${config.arpt.port}/tcp"`);
   if (config.sspt.enabled) {
     sbPorts.push(`      - "${config.sspt.port}:${config.sspt.port}/tcp"`);
     sbPorts.push(`      - "${config.sspt.port}:${config.sspt.port}/udp"`);
@@ -706,17 +930,18 @@ function buildArgoSbxScript(config: ArgoSbxConfig): string {
   const wgcfVerNum = config.wgcfVersion.trim().replace(/^v/, '');
 
   return `#!/usr/bin/env bash
-# Private ArgoSBX - 完全自控的 Xray + sing-box + Cloudflare Argo + WARP 部署脚本
+# Private ArgoSBX - 1:1 复刻 ArgoSBX 的完全自控 Xray + sing-box + Cloudflare Argo + 15种WARP组合脚本
 # 自控仓库: ${config.repoUrl.trim()}
 # 分支/标签: ${config.repoBranch.trim()}
+# 支持快捷子命令: list | del | upx | ups | upa | res | rep | install | status
 # 原则：严格 TLS 1.2+、固定官方 Release 版本、SHA-256 校验、零第三方个人域名
 
 set -euo pipefail
 IFS=$'\\n\\t'
 
-# ---------- 默认变量（支持通过环境变量覆盖，与 argosbx 参数风格一致） ----------
+# ---------- 默认变量（支持通过环境变量覆盖，与 argosbx 一键命令完全兼容） ----------
 readonly REPO_URL="${config.repoUrl.trim()}"
-readonly REPO_RAW_BASE="${rawBase}"
+readonly REPO_RAW_BASE="\${REPO_RAW_BASE:-${rawBase}}"
 readonly CMD_ALIAS="${alias}"
 
 readonly XRAY_VERSION="\${XRAY_VERSION:-${config.xrayVersion.trim()}}"
@@ -730,19 +955,28 @@ APP_NAME="\${name:-${config.nodeName.trim() || 'private-vps'}}"
 UUID="\${uuid:-${config.uuid.trim()}}"
 REYM="\${reym:-${config.reym.trim()}}"
 SHORT_ID="\${short_id:-${config.shortId.trim() || 'a1b2c3d4'}}"
+CDNYM="\${cdnym:-${config.cdnym.trim()}}"
 CFIP="\${cfip:-${config.cfip.trim()}}"
 IPPZ="\${ippz:-${config.ippz}}"
+OPEN_ALL_PORTS="\${oap:-${config.openAllPorts ? 'yes' : 'no'}}"
 
-# 协议端口开关（留空则不启用对应入站）
+# Xray 协议端口（6 项）
 VLPT="\${vlpt:-${config.vlpt.enabled ? config.vlpt.port : ''}}"
 XHPT="\${xhpt:-${config.xhpt.enabled ? config.xhpt.port : ''}}"
 VXPT="\${vxpt:-${config.vxpt.enabled ? config.vxpt.port : ''}}"
 VWPT="\${vwpt:-${config.vwpt.enabled ? config.vwpt.port : ''}}"
+XUPT="\${xupt:-${config.xupt.enabled ? config.xupt.port : ''}}"
+XCPT="\${xcpt:-${config.xcpt.enabled ? config.xcpt.port : ''}}"
+
+# sing-box 协议端口（9 项）
 VMPT="\${vmpt:-${config.vmpt.enabled ? config.vmpt.port : ''}}"
 HYPT="\${hypt:-${config.hypt.enabled ? config.hypt.port : ''}}"
 HYJPT="\${hyjpt:-${config.hypt.enabled ? config.hyjpt.trim() : ''}}"
 TUPT="\${tupt:-${config.tupt.enabled ? config.tupt.port : ''}}"
 ANPT="\${anpt:-${config.anpt.enabled ? config.anpt.port : ''}}"
+SNPT="\${snpt:-${config.snpt.enabled ? config.snpt.port : ''}}"
+NVPT="\${nvpt:-${config.nvpt.enabled ? config.nvpt.port : ''}}"
+ARPT="\${arpt:-${config.arpt.enabled ? config.arpt.port : ''}}"
 SSPT="\${sspt:-${config.sspt.enabled ? config.sspt.port : ''}}"
 SOPT="\${sopt:-${config.sopt.enabled ? config.sopt.port : ''}}"
 
@@ -753,7 +987,7 @@ ARGO_PROTO="\${agqc:-${config.argoProtocol}}"
 ARGO_DOMAIN="\${agn:-${config.argoMode === 'fixed' ? config.argoDomain.trim() : ''}}"
 ARGO_TOKEN="\${agk:-}"
 
-# 订阅与 WARP
+# 订阅与 15 种 WARP 出站组合
 SUB_ENABLED="\${sub:-${config.subEnabled ? 'yes' : 'no'}}"
 SUB_ID="\${subid:-${config.subId.trim() || 'sub'}}"
 SUB_PORT="\${subpt:-${config.subPort}}"
@@ -782,7 +1016,6 @@ detect_arch() {
   esac
 }
 
-# 强制 HTTPS + TLS 1.2+，严禁禁用证书校验
 secure_fetch() {
   local url="$1" dest="$2"
   if command -v curl >/dev/null 2>&1; then
@@ -937,48 +1170,77 @@ EOF
     "\${BIN_DIR}/sing-box" generate rand --base64 16 > "\${APP_DIR}/ss2022.key"
     chmod 600 "\${APP_DIR}/ss2022.key"
   fi
+
+  if [[ -n "\${SNPT}" && ! -f "\${APP_DIR}/snell.psk" ]]; then
+    "\${BIN_DIR}/sing-box" generate rand --base64 24 > "\${APP_DIR}/snell.psk"
+    chmod 600 "\${APP_DIR}/snell.psk"
+  fi
 }
 
 fetch_private_configs_and_patch() {
-  # 从你自己的私有仓库拉取模板并校验 manifest.sha256
-  local tmp_manifest tmp_x tmp_s
+  local tmp_manifest tmp_x tmp_s tmp_sub
   tmp_manifest="$(mktemp)"
   tmp_x="$(mktemp)"
   tmp_s="$(mktemp)"
+  tmp_sub="$(mktemp)"
   secure_fetch "\${REPO_RAW_BASE}/manifest.sha256" "\${tmp_manifest}"
   secure_fetch "\${REPO_RAW_BASE}/xray/config.json" "\${tmp_x}"
   secure_fetch "\${REPO_RAW_BASE}/sing-box/config.json" "\${tmp_s}"
+  secure_fetch "\${REPO_RAW_BASE}/sub-links.txt" "\${tmp_sub}"
 
   verify_sha256 "\${tmp_x}" "$(grep -E '  xray/config\\.json$' "\${tmp_manifest}" | awk '{print $1}' | head -n1 || true)"
   verify_sha256 "\${tmp_s}" "$(grep -E '  sing-box/config\\.json$' "\${tmp_manifest}" | awk '{print $1}' | head -n1 || true)"
 
   # shellcheck source=/dev/null
   source "\${APP_DIR}/reality.env"
-  local ss_key=""
+  local ss_key="" snell_psk=""
   [[ -f "\${APP_DIR}/ss2022.key" ]] && ss_key="$(cat "\${APP_DIR}/ss2022.key")"
+  [[ -f "\${APP_DIR}/snell.psk" ]] && snell_psk="$(cat "\${APP_DIR}/snell.psk")"
 
   sed -e "s|<YOUR_UUID>|\${UUID}|g" \\
       -e "s|<REALITY_PRIVATE_KEY>|\${REALITY_PRIVATE_KEY}|g" \\
       "\${tmp_x}" > "\${APP_DIR}/xray/config.json"
 
   sed -e "s|<YOUR_UUID>|\${UUID}|g" \\
+      -e "s|<REALITY_PRIVATE_KEY>|\${REALITY_PRIVATE_KEY}|g" \\
       -e "s|<SS2022_BASE64_16B_KEY>|\${ss_key}|g" \\
+      -e "s|<SNELL_PSK>|\${snell_psk}|g" \\
       "\${tmp_s}" > "\${APP_DIR}/sing-box/config.json"
 
-  chmod 600 "\${APP_DIR}/xray/config.json" "\${APP_DIR}/sing-box/config.json"
-  rm -f "\${tmp_manifest}" "\${tmp_x}" "\${tmp_s}"
-  c_ok "已写入本地 Xray 与 sing-box 配置"
+  cp "\${tmp_sub}" "\${APP_DIR}/sub-links.txt"
+  chmod 600 "\${APP_DIR}/xray/config.json" "\${APP_DIR}/sing-box/config.json" "\${APP_DIR}/sub-links.txt"
+  rm -f "\${tmp_manifest}" "\${tmp_x}" "\${tmp_s}" "\${tmp_sub}"
+  c_ok "已写入本地 Xray / sing-box 配置与节点模板"
 }
 
 setup_hy2_port_hopping() {
   if [[ -z "\${HYPT}" || -z "\${HYJPT}" ]]; then return 0; fi
-  local start_p="\${HYJPT%-*}" end_p="\${HYJPT#*-}"
-  if command -v iptables >/dev/null 2>&1; then
-    iptables -t nat -C PREROUTING -p udp --dport "\${start_p}:\${end_p}" -j REDIRECT --to-ports "\${HYPT}" 2>/dev/null || \\
-      iptables -t nat -A PREROUTING -p udp --dport "\${start_p}:\${end_p}" -j REDIRECT --to-ports "\${HYPT}"
-    c_ok "已配置 Hysteria2 端口跳跃: \${start_p}-\${end_p} -> \${HYPT}"
-  else
+  if ! command -v iptables >/dev/null 2>&1; then
     c_warn "未检测到 iptables，跳过 Hysteria2 端口跳跃规则。"
+    return 0
+  fi
+  local tok start_p end_p
+  for tok in \${HYJPT}; do
+    if [[ "\${tok}" =~ ^([0-9]+)[-:]([0-9]+)$ ]]; then
+      start_p="\${BASH_REMATCH[1]}"
+      end_p="\${BASH_REMATCH[2]}"
+      iptables -t nat -C PREROUTING -p udp --dport "\${start_p}:\${end_p}" -j REDIRECT --to-ports "\${HYPT}" 2>/dev/null || \\
+        iptables -t nat -A PREROUTING -p udp --dport "\${start_p}:\${end_p}" -j REDIRECT --to-ports "\${HYPT}"
+    elif [[ "\${tok}" =~ ^[0-9]+$ ]]; then
+      iptables -t nat -C PREROUTING -p udp --dport "\${tok}" -j REDIRECT --to-ports "\${HYPT}" 2>/dev/null || \\
+        iptables -t nat -A PREROUTING -p udp --dport "\${tok}" -j REDIRECT --to-ports "\${HYPT}"
+    fi
+  done
+  c_ok "已配置 Hysteria2 端口跳跃: \${HYJPT} -> \${HYPT}"
+}
+
+open_firewall_if_requested() {
+  if [[ "\${OPEN_ALL_PORTS}" != "yes" ]]; then return 0; fi
+  c_warn "已开启 oap=yes，尝试放行本机防火墙端口（生产环境建议仅放行所需端口）。"
+  if command -v ufw >/dev/null 2>&1; then ufw disable >/dev/null 2>&1 || true; fi
+  if command -v iptables >/dev/null 2>&1; then
+    iptables -P INPUT ACCEPT 2>/dev/null || true
+    iptables -P FORWARD ACCEPT 2>/dev/null || true
   fi
 }
 
@@ -1085,16 +1347,30 @@ EOF
   fi
 }
 
-check_status() {
+restart_services() {
+  if command -v systemctl >/dev/null 2>&1; then
+    for svc in private-argosbx-xray private-argosbx-singbox private-argosbx-argo private-argosbx-sub; do
+      systemctl list-unit-files "\${svc}.service" >/dev/null 2>&1 && systemctl restart "\${svc}.service" 2>/dev/null || true
+    done
+    c_ok "已重启全部 Private ArgoSBX 服务"
+  fi
+}
+
+show_nodes_and_status() {
   echo "========================================"
-  echo "Private ArgoSBX 运行状态 (\${CMD_ALIAS})"
+  echo "Private ArgoSBX 节点与状态 (\${CMD_ALIAS})"
+  echo "WARP 组合: \${WARP_MODE:-local-direct}"
   echo "========================================"
   for svc in private-argosbx-xray private-argosbx-singbox private-argosbx-argo private-argosbx-sub; do
     if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files "\${svc}.service" >/dev/null 2>&1; then
       systemctl is-active --quiet "\${svc}.service" && echo "\${svc}: 运行中" || echo "\${svc}: 未运行"
     fi
   done
-  echo "出口 trace:"
+  if [[ -f "\${APP_DIR}/sub-links.txt" ]]; then
+    echo "--- 节点模板 ---"
+    cat "\${APP_DIR}/sub-links.txt"
+  fi
+  echo "--- 出口 Cloudflare Trace ---"
   curl --fail --silent --max-time 6 https://www.cloudflare.com/cdn-cgi/trace | grep -E '^(ip|loc|warp|colo)=' || true
   echo "========================================"
 }
@@ -1120,19 +1396,35 @@ install_shortcut() {
   fi
 }
 
+run_install_flow() {
+  install_deps
+  install_xray
+  install_singbox
+  [[ "\${ARGO_MODE}" != "off" ]] && install_cloudflared
+  [[ -n "\${WARP_MODE}" ]] && install_wgcf
+  ensure_local_secrets
+  fetch_private_configs_and_patch
+  open_firewall_if_requested
+  setup_hy2_port_hopping
+  install_services
+  show_nodes_and_status
+}
+
 show_menu() {
   cat <<EOF
 ========================================
   Private ArgoSBX 管理台 (\${CMD_ALIAS})
   自控仓库: \${REPO_URL}
 ========================================
-  1) 一键安装（依赖 + 三核 + 校验私有配置 + 启动服务）
-  2) 仅更新官方二进制（Xray / sing-box / cloudflared）
-  3) 本地注册独立 WARP 账号（wgcf）
-  4) 配置 Hysteria2 端口跳跃规则（iptables）
-  5) 查看服务状态与出口 Cloudflare Trace
-  6) 安全卸载并清理
-  0) 退出
+  list) 查看节点与服务状态
+  upx)  升级 Xray-core 官方内核
+  ups)  升级 sing-box 官方内核
+  upa)  升级 cloudflared (Argo) 官方内核
+  res)  重启全部服务
+  rep)  按当前环境变量调整配置并更新
+  del)  安全卸载并清理
+  1)    一键完整安装
+  0)    退出
 ========================================
 EOF
 }
@@ -1140,44 +1432,30 @@ EOF
 main() {
   require_root
   install_shortcut
-  local action="\${1:-menu}"
+  local action="\${1:-install}"
   case "\${action}" in
-    install)
-      install_deps; install_xray; install_singbox
-      [[ "\${ARGO_MODE}" != "off" ]] && install_cloudflared
-      [[ "\${WARP_MODE}" != "off" ]] && install_wgcf
-      ensure_local_secrets; fetch_private_configs_and_patch
-      setup_hy2_port_hopping; install_services; check_status
-      exit 0
-      ;;
-    status) check_status; exit 0 ;;
-    uninstall) uninstall_all; exit 0 ;;
+    install|rep) run_install_flow; exit 0 ;;
+    list|status) show_nodes_and_status; exit 0 ;;
+    upx) install_xray; restart_services; exit 0 ;;
+    ups) install_singbox; restart_services; exit 0 ;;
+    upa) install_cloudflared; restart_services; exit 0 ;;
+    res) restart_services; exit 0 ;;
+    del|uninstall) uninstall_all; exit 0 ;;
+    menu) ;;
+    *) c_warn "未知子命令: \${action}"; show_menu; exit 1 ;;
   esac
 
   while true; do
     show_menu
-    read -r -p "请选择 [0-6]: " choice
+    read -r -p "请输入选项: " choice
     case "\${choice}" in
-      1)
-        install_deps; install_xray; install_singbox
-        [[ "\${ARGO_MODE}" != "off" ]] && install_cloudflared
-        [[ "\${WARP_MODE}" != "off" ]] && install_wgcf
-        ensure_local_secrets; fetch_private_configs_and_patch
-        setup_hy2_port_hopping; install_services; check_status
-        ;;
-      2)
-        install_xray; install_singbox
-        [[ "\${ARGO_MODE}" != "off" ]] && install_cloudflared
-        ;;
-      3)
-        command -v wgcf >/dev/null 2>&1 || install_wgcf
-        mkdir -p "\${APP_DIR}" && cd "\${APP_DIR}"
-        wgcf register --accept-tos && wgcf generate && chmod 600 wgcf-account.toml wgcf-profile.conf
-        c_ok "已生成独立 WARP 配置：\${APP_DIR}/wgcf-profile.conf"
-        ;;
-      4) setup_hy2_port_hopping ;;
-      5) check_status ;;
-      6) uninstall_all; exit 0 ;;
+      1|rep) run_install_flow ;;
+      list) show_nodes_and_status ;;
+      upx) install_xray; restart_services ;;
+      ups) install_singbox; restart_services ;;
+      upa) install_cloudflared; restart_services ;;
+      res) restart_services ;;
+      del) uninstall_all; exit 0 ;;
       0) exit 0 ;;
       *) c_warn "无效选项。" ;;
     esac
@@ -1243,7 +1521,7 @@ jobs:
 
       - name: ShellCheck scripts
         run: |
-          shellcheck --severity=warning argosbx.sh scripts/update-upstream-hashes.sh
+          shellcheck --severity=warning argosbx.sh sap.sh saph.sh sapsbx.sh sapsbxh.sh container/nodejs/start.sh scripts/update-upstream-hashes.sh
 
       - name: Validate JSON configs
         run: |
@@ -1256,75 +1534,96 @@ jobs:
 
       - name: Reject insecure TLS flags in scripts
         run: |
-          if grep -rnE '(--no-check-certificate|curl[[:space:]]+-[a-zA-Z]*k|http://([^1]|1[^2]))' argosbx.sh scripts/; then
+          if grep -rnE '(--no-check-certificate|curl[[:space:]]+-[a-zA-Z]*k|http://([^1]|1[^2]))' argosbx.sh sap.sh saph.sh sapsbx.sh sapsbxh.sh container/ scripts/; then
             echo "发现不安全的 TLS 参数或明文 HTTP 下载，请修正。"
             exit 1
           fi
 `;
 }
 
+function buildSapMarkdown(config: ArgoSbxConfig): string {
+  const rawBase = normalizeRepoRawBase(config.repoUrl, config.repoBranch);
+  return `# SAP / PaaS 容器环境部署说明（自控版）
+
+本文件对应 ArgoSBX 的容器 / PaaS 部署分支脚本，全部脚本均仅指向你自己的私有仓库 \`${config.repoUrl.trim()}\`。
+
+## 脚本说明
+
+- \`sap.sh\`：基础 Argo 临时隧道方案（适合无公网入站端口的容器）
+- \`saph.sh\`：Argo + 扩展协议方案（Hysteria2 / AnyTLS 等）
+- \`sapsbx.sh\`：sing-box + Argo 组合方案
+- \`sapsbxh.sh\`：Xray + sing-box 双核 + Argo + 本地订阅方案
+- \`container/nodejs/start.sh\`：Node.js 容器启动入口
+- \`_worker.js\`：Cloudflare Workers 反向代理入口模板
+
+## 快速启动
+
+\`\`\`bash
+bash <(curl -Ls --proto '=https' --tlsv1.2 ${rawBase}/sapsbxh.sh)
+\`\`\`
+`;
+}
+
+function buildLicense(): string {
+  return `GNU GENERAL PUBLIC LICENSE
+Version 3, 29 June 2007
+
+Copyright (C) Free Software Foundation, Inc. <https://fsf.org/>
+Everyone is permitted to copy and distribute verbatim copies of this license
+document, but changing it is not allowed.
+
+This private repository is maintained independently by its owner.
+Full license text: https://www.gnu.org/licenses/gpl-3.0.txt
+`;
+}
+
 function buildReadme(config: ArgoSbxConfig): string {
   const rawBase = normalizeRepoRawBase(config.repoUrl, config.repoBranch);
   const alias = config.commandAlias.trim() || 'asbx';
+  const warpCombo = getWarpCombo(config.warpMode);
 
-  const enabledList = [
-    config.vlpt.enabled && `VLESS-TCP-Reality (\`${config.vlpt.port}\`)`,
-    config.xhpt.enabled && `VLESS-XHTTP-Reality (\`${config.xhpt.port}\`)`,
-    config.vxpt.enabled && `VLESS-XHTTP (\`${config.vxpt.port}\`)`,
-    config.vwpt.enabled && `VLESS-WS (\`${config.vwpt.port}\`)`,
-    config.vmpt.enabled && `VMess-WS (\`${config.vmpt.port}\`)`,
-    config.hypt.enabled && `Hysteria2 (\`${config.hypt.port}\`)`,
-    config.tupt.enabled && `TUIC v5 (\`${config.tupt.port}\`)`,
-    config.anpt.enabled && `AnyTLS (\`${config.anpt.port}\`)`,
-    config.sspt.enabled && `Shadowsocks-2022 (\`${config.sspt.port}\`)`,
-    config.sopt.enabled && `SOCKS5 (\`127.0.0.1:${config.sopt.port}\`)`,
-  ].filter(Boolean);
+  const enabledList = ALL_PROTOCOL_KEYS.filter((k) => config[k].enabled).map(
+    (k) => `- \`${k}\`：端口 \`${config[k].port}\``,
+  );
 
-  return `# Private ArgoSBX — 完全自控多协议代理工具包
+  return `# Private ArgoSBX — 1:1 自控复刻版
 
-本仓库复刻 \`argosbx\` 的核心能力（**Xray-core + sing-box + Cloudflare Argo + 可选 WARP 出站 + 本地订阅**），但所有脚本、配置模板、更新源与校验清单均完全由你自己的私有仓库掌控，零第三方作者域名依赖。
+本仓库 1:1 复刻 ArgoSBX 的完整文件结构与功能（**6 种 Xray 协议 + 9 种 sing-box 协议 + 15 种 WARP 出站组合 + Cloudflare Argo 临时/固定隧道 + 本地订阅 + 独立一键快捷网站 \`index.html\`**），但所有仓库地址、更新源、Workers 与容器镜像均完全由你自己控制，零第三方作者依赖。
 
-## 当前已启用协议
+## 当前配置摘要
 
-${enabledList.length > 0 ? enabledList.map((x) => `- ${x}`).join('\n') : '- 暂未启用任何入站协议'}
+${enabledList.length > 0 ? enabledList.join('\n') : '- 暂未启用入站协议'}
 - Cloudflare Argo：\`${config.argoMode}\`（回源 \`${config.argoTarget}\` · 传输 \`${config.argoProtocol}\`）
-- WARP 分流：\`${config.warpMode}\`
+- WARP 出站组合：\`${config.warpMode || 'local'}\`（${warpCombo.label}）
+- 官方锁定版本：Xray \`${config.xrayVersion}\` · sing-box \`${config.singboxVersion}\` · cloudflared \`${config.cloudflaredVersion}\` · wgcf \`${config.wgcfVersion}\`
 
-## 官方锁定版本
-
-- Xray-core：\`${config.xrayVersion}\`
-- sing-box：\`${config.singboxVersion}\`
-- cloudflared：\`${config.cloudflaredVersion}\`
-- wgcf：\`${config.wgcfVersion}\`
-
-## 部署方式一：VPS 直接运行（先校验 SHA-256）
+## 一键无交互部署（VPS）
 
 \`\`\`bash
-mkdir -p ~/private-argosbx && cd ~/private-argosbx
-curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \\
-  -o argosbx.sh "${rawBase}/argosbx.sh"
-curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \\
-  -o manifest.sha256 "${rawBase}/manifest.sha256"
-
-grep '  argosbx\\.sh$' manifest.sha256 | sha256sum -c -
-chmod +x argosbx.sh
-# 非交互安装（可按需传入环境变量覆盖，例如 agk="你的隧道Token"）
-sudo bash argosbx.sh install
-# 安装后可用快捷命令管理：
-sudo ${alias}
+bash <(curl -Ls --proto '=https' --tlsv1.2 ${rawBase}/argosbx.sh)
 \`\`\`
 
-## 部署方式二：Docker Compose
+安装后可使用快捷管理命令：
+
+\`\`\`bash
+${alias} list   # 查看节点与运行状态
+${alias} upx    # 升级 Xray-core 内核
+${alias} ups    # 升级 sing-box 内核
+${alias} upa    # 升级 cloudflared 内核
+${alias} res    # 重启全部服务
+${alias} del    # 安全卸载并清理
+\`\`\`
+
+## 托管你自己的独立一键快捷网站
+
+将本仓库推送至 GitHub 后，在仓库 **Settings → Pages** 选择 \`main\` 分支根目录，即可发布属于你自己的 \`index.html\` 一键命令生成器快捷站（完全替代第三方网页生成器）。
+
+## Docker Compose 部署
 
 \`\`\`bash
 cp env.example .env
-# 编辑 .env 填入你的隧道 Token（如有），随后启动：
 docker compose --env-file .env up -d
 \`\`\`
-
-## 校验与自动化审计
-
-仓库内置 \`.github/workflows/verify.yml\`，每次推送自动运行 \`shellcheck\`、\`jq\` JSON 校验、\`sha256sum -c manifest.sha256\` 与弱 TLS 参数禁令扫描。
 `;
 }
 
@@ -1332,10 +1631,11 @@ function buildManifest(files: GeneratedFile[], config: ArgoSbxConfig): string {
   const header = [
     '# Private ArgoSBX Integrity Manifest (SHA-256)',
     `# Repository: ${config.repoUrl.trim()} (${config.repoBranch.trim()})`,
-    `# Xray: ${config.xrayVersion} | sing-box: ${config.singboxVersion} | cloudflared: ${config.cloudflaredVersion} | wgcf: ${config.wgcfVersion}`,
+    '# Verify on VPS: sha256sum -c manifest.sha256',
     '',
   ];
-  return [...header, ...files.map((f) => `${f.sha256}  ${f.path}`)].join('\n');
+  const entries = files.map((f) => `${f.sha256}  ${f.path}`);
+  return `${header.join('\n')}${entries.join('\n')}\n`;
 }
 
 export function generateAllFiles(config: ArgoSbxConfig): GeneratedFile[] {
@@ -1343,27 +1643,99 @@ export function generateAllFiles(config: ArgoSbxConfig): GeneratedFile[] {
 
   const coreFiles: GeneratedFile[] = [
     makeFile(
+      'index.html',
+      'index.html',
+      '快捷站与脚本',
+      'html',
+      '可独立部署到 GitHub Pages 的私有 ArgoSBX 一键命令快捷网站（含粘贴反向解析与 7 个快捷按钮）。',
+      buildStandaloneShortcutHtml(config),
+    ),
+    makeFile(
       'argosbx.sh',
       'argosbx.sh',
-      '核心脚本',
+      '快捷站与脚本',
       'bash',
-      '完全自控的主部署脚本：三核下载校验、本地生成密钥、systemd 管理、Argo 与端口跳跃。',
+      '主无交互/交互部署脚本：15 协议、15 种 WARP 组合、list/del/upx/ups/upa/res/rep 快捷命令与 SHA-256 校验。',
       buildArgoSbxScript(config),
     ),
     makeFile(
       'scripts/update-upstream-hashes.sh',
       'update-upstream-hashes.sh',
-      '核心脚本',
+      '快捷站与脚本',
       'bash',
-      '在可信本地计算官方 Xray / sing-box / cloudflared / wgcf 的真实 SHA-256。',
+      '在可信本地环境计算 Xray / sing-box / cloudflared / wgcf 官方 Release 的真实 SHA-256。',
       buildUpdateHashesScript(config),
+    ),
+    makeFile(
+      'sap.sh',
+      'sap.sh',
+      'PaaS 与容器',
+      'bash',
+      'PaaS 基础 Argo 隧道部署脚本（仅拉取你的自控仓库）。',
+      buildPaaSScript(config, 'sap.sh', 'PaaS 基础 Argo 模式', 'export argo_mode="temp"\nexport argo="vmpt"'),
+    ),
+    makeFile(
+      'saph.sh',
+      'saph.sh',
+      'PaaS 与容器',
+      'bash',
+      'PaaS 多协议扩展部署脚本（含 Hysteria2 / AnyTLS 环境变量默认）。',
+      buildPaaSScript(config, 'saph.sh', 'PaaS 扩展协议模式', `export hypt="\${hypt:-${config.hypt.port}}"\nexport anpt="\${anpt:-${config.anpt.port}}"\nexport argo_mode="temp"`),
+    ),
+    makeFile(
+      'sapsbx.sh',
+      'sapsbx.sh',
+      'PaaS 与容器',
+      'bash',
+      'sing-box + Argo 容器环境启动脚本。',
+      buildPaaSScript(config, 'sapsbx.sh', 'sing-box + Argo 模式', `export vmpt="\${vmpt:-${config.vmpt.port}}"\nexport argo="\${argo:-vmpt}"\nexport argo_mode="temp"`),
+    ),
+    makeFile(
+      'sapsbxh.sh',
+      'sapsbxh.sh',
+      'PaaS 与容器',
+      'bash',
+      'Xray + sing-box 双核 + Argo + 本地订阅组合部署脚本。',
+      buildPaaSScript(config, 'sapsbxh.sh', '双核 + Argo + 订阅模式', `export vmpt="\${vmpt:-${config.vmpt.port}}"\nexport vwpt="\${vwpt:-${config.vwpt.port}}"\nexport sub="\${sub:-yes}"\nexport argo_mode="temp"`),
+    ),
+    makeFile(
+      'container/nodejs/start.sh',
+      'container/nodejs/start.sh',
+      'PaaS 与容器',
+      'bash',
+      'Node.js 容器平台一键启动入口脚本（零第三方作者引用）。',
+      buildContainerNodeStart(config),
+    ),
+    makeFile(
+      '_worker.js',
+      '_worker.js',
+      'PaaS 与容器',
+      'javascript',
+      'Cloudflare Workers WebSocket 反向代理模板（绑定你自己的 Argo 域名）。',
+      buildWorkerJs(config),
+    ),
+    makeFile(
+      'docker-compose.yml',
+      'docker-compose.yml',
+      'PaaS 与容器',
+      'yaml',
+      '基于官方 ghcr.io 镜像与 cloudflare/cloudflared 的只读强化 Compose 编排。',
+      buildDockerCompose(config),
+    ),
+    makeFile(
+      'Dockerfile',
+      'Dockerfile',
+      'PaaS 与容器',
+      'dockerfile',
+      '基于 Alpine 3.21 自建三核镜像，构建时强制 HTTPS TLS 1.2+ 拉取官方二进制。',
+      buildDockerfile(config),
     ),
     makeFile(
       'xray/config.json',
       'xray/config.json',
       '内核与隧道配置',
       'json',
-      'Xray-core 完整配置：VLESS Reality / XHTTP / WS 与可选 WARP 分流。',
+      'Xray-core 配置（覆盖全部 6 个可选协议与 WARP WireGuard 出站）。',
       buildXrayConfig(config),
     ),
     makeFile(
@@ -1371,7 +1743,7 @@ export function generateAllFiles(config: ArgoSbxConfig): GeneratedFile[] {
       'sing-box/config.json',
       '内核与隧道配置',
       'json',
-      'sing-box 1.13 完整配置：VMess-WS / Hysteria2 / TUIC / AnyTLS / SS-2022 / SOCKS5。',
+      'sing-box 1.13 配置（覆盖全部 9 个可选协议与 WARP endpoint）。',
       buildSingboxConfig(config),
     ),
     makeFile(
@@ -1379,7 +1751,7 @@ export function generateAllFiles(config: ArgoSbxConfig): GeneratedFile[] {
       'cloudflared/config.yml',
       '内核与隧道配置',
       'yaml',
-      `Cloudflare Argo 隧道配置（当前模式：${config.argoMode}，目标：${config.argoTarget}）。`,
+      'Cloudflare Argo 隧道配置（支持 off / temp / fixed 与 http2 / quic）。',
       buildCloudflaredConfig(config),
     ),
     makeFile(
@@ -1387,39 +1759,23 @@ export function generateAllFiles(config: ArgoSbxConfig): GeneratedFile[] {
       'wgcf-profile.conf',
       '内核与隧道配置',
       'ini',
-      '可选 WARP WireGuard 配置文件模板，供本地 wgcf 注册后替换密钥。',
+      '标准 WireGuard 配置文件模板，填入 VPS 本地注册的独立私钥即可。',
       buildWgcfProfile(config),
     ),
     makeFile(
       'env.example',
       'env.example',
-      '容器与订阅',
+      '内核与隧道配置',
       'ini',
-      '兼容 argosbx 风格的非交互环境变量模板（复制为 .env 使用）。',
+      '完整 15 协议与 15 种 WARP 组合的环境变量模板（无真实私钥/Token）。',
       buildEnvExample(config),
     ),
     makeFile(
-      'docker-compose.yml',
-      'docker-compose.yml',
-      '容器与订阅',
-      'yaml',
-      '使用官方 ghcr.io 镜像与 cloudflare/cloudflared 的只读加固 Compose 编排。',
-      buildDockerCompose(config),
-    ),
-    makeFile(
-      'Dockerfile',
-      'Dockerfile',
-      '容器与订阅',
-      'dockerfile',
-      '可选自建 Alpine 镜像，仅拉取官方 Release 固定版本二进制。',
-      buildDockerfile(config),
-    ),
-    makeFile(
       'sub-links.txt',
       'sub-links.txt',
-      '容器与订阅',
+      '内核与隧道配置',
       'text',
-      '根据当前启用协议自动生成的客户端 URI 模板与 Base64 订阅预览。',
+      '客户端导入 URI 模板与 Base64 聚合订阅预览。',
       sub.plain,
     ),
     makeFile(
@@ -1427,15 +1783,31 @@ export function generateAllFiles(config: ArgoSbxConfig): GeneratedFile[] {
       'verify.yml',
       '完整性与审计',
       'yaml',
-      'GitHub Actions 自动门禁：ShellCheck、JSON 校验、哈希核验与安全扫描。',
+      'GitHub Actions CI 安全门禁：ShellCheck、jq、SHA-256 校验与弱 TLS 禁令扫描。',
       buildGithubWorkflow(),
+    ),
+    makeFile(
+      'SAP.md',
+      'SAP.md',
+      '文档',
+      'markdown',
+      'PaaS / 容器平台（sap.sh / sapsbxh.sh）部署说明。',
+      buildSapMarkdown(config),
+    ),
+    makeFile(
+      'LICENSE',
+      'LICENSE',
+      '文档',
+      'text',
+      'GPL-3.0 开源许可证文件。',
+      buildLicense(),
     ),
     makeFile(
       'README.md',
       'README.md',
       '文档',
       'markdown',
-      '私有化部署、Docker Compose 启动与脱离第三方脚本的中文说明。',
+      '完整中文说明文档：一键部署、7 个快捷命令与 GitHub Pages 快捷站发布教程。',
       buildReadme(config),
     ),
   ];
@@ -1445,7 +1817,7 @@ export function generateAllFiles(config: ArgoSbxConfig): GeneratedFile[] {
     'manifest.sha256',
     '完整性与审计',
     'text',
-    '本包全部 12 个文件的真实 SHA-256 摘要，部署前强制校验防篡改。',
+    '全部 21 个仓库文件的真实 SHA-256 校验清单（由浏览器实时计算）。',
     buildManifest(coreFiles, config),
   );
 

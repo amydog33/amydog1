@@ -1,4 +1,4 @@
-import type { ArgoSbxConfig } from '../types/argosbx';
+import { ALL_PROTOCOL_KEYS, type ArgoSbxConfig } from '../types/argosbx';
 
 const K = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -193,17 +193,28 @@ export function validateShortId(sid: string): boolean {
 export function validatePortRange(range: string): boolean {
   const trimmed = range.trim();
   if (!trimmed) return true;
-  const match = trimmed.match(/^(\d{1,5})-(\d{1,5})$/);
-  if (!match) return false;
-  const a = Number(match[1]);
-  const b = Number(match[2]);
-  return validatePort(a) && validatePort(b) && a < b;
+  // Support single range (24500-24550 or 24500:24550) or space-separated mix (123:456 789)
+  const tokens = trimmed.split(/\s+/).filter(Boolean);
+  for (const tok of tokens) {
+    const rangeMatch = tok.match(/^(\d{1,5})[-:](\d{1,5})$/);
+    if (rangeMatch) {
+      const a = Number(rangeMatch[1]);
+      const b = Number(rangeMatch[2]);
+      if (!validatePort(a) || !validatePort(b) || a >= b) return false;
+      continue;
+    }
+    if (/^\d{1,5}$/.test(tok)) {
+      if (!validatePort(Number(tok))) return false;
+      continue;
+    }
+    return false;
+  }
+  return true;
 }
 
 export function findDuplicatePorts(config: ArgoSbxConfig): number[] {
   const active: number[] = [];
-  const keys = ['vlpt', 'xhpt', 'vxpt', 'vwpt', 'vmpt', 'hypt', 'tupt', 'anpt', 'sspt', 'sopt'] as const;
-  for (const k of keys) {
+  for (const k of ALL_PROTOCOL_KEYS) {
     if (config[k].enabled && validatePort(config[k].port)) {
       active.push(config[k].port);
     }
@@ -279,8 +290,7 @@ export function validateConfig(config: ArgoSbxConfig): Record<string, string> {
     errors.ports = `存在重复监听端口：${dupes.join(', ')}，请调整避免冲突。`;
   }
 
-  const keys = ['vlpt', 'xhpt', 'vxpt', 'vwpt', 'vmpt', 'hypt', 'tupt', 'anpt', 'sspt', 'sopt'] as const;
-  for (const k of keys) {
+  for (const k of ALL_PROTOCOL_KEYS) {
     if (config[k].enabled && !validatePort(config[k].port)) {
       errors[k] = `${k} 端口必须在 1–65535 之间。`;
     }

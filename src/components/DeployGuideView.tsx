@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Check, Copy, Download } from 'lucide-react';
+import { buildOneClickCommand } from '../lib/commandBuilder';
 import { normalizeRepoRawBase } from '../lib/crypto';
 import type { ArgoSbxConfig } from '../types/argosbx';
 
@@ -60,6 +61,7 @@ export function DeployGuideView({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const rawBase = normalizeRepoRawBase(config.repoUrl, config.repoBranch);
   const alias = config.commandAlias.trim() || 'asbx';
+  const oneClickCmd = buildOneClickCommand(config);
 
   const handleCopy = async (id: string, text: string) => {
     try {
@@ -85,21 +87,26 @@ git commit -m "init: self-controlled ArgoSBX toolkit"
 git remote add origin ${config.repoUrl.trim()}.git
 git push -u origin ${config.repoBranch.trim() || 'main'}`;
 
-  const vpsInstallCommands = `mkdir -p ~/private-argosbx && cd ~/private-argosbx
+  const vpsInstallCommands = `# 方式 A：直接运行你私有仓库的一键无交互命令（强制 TLS 1.2+）
+${oneClickCmd}
 
-# 1. 严格 TLS 下载主脚本与校验清单（私有仓库加 -H "Authorization: Bearer <TOKEN>"）
+# 方式 B：先核对 manifest.sha256 再安装（推荐生产 VPS）
+mkdir -p ~/private-argosbx && cd ~/private-argosbx
 curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \\
   -o argosbx.sh "${rawBase}/argosbx.sh"
 curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \\
   -o manifest.sha256 "${rawBase}/manifest.sha256"
-
-# 2. 先核对 SHA-256，再执行非交互安装
 grep '  argosbx\\.sh$' manifest.sha256 | sha256sum -c -
 chmod +x argosbx.sh
-${config.argoMode === 'fixed' ? 'agk="<你的Cloudflare_Tunnel_Token>" ' : ''}sudo bash argosbx.sh install
+sudo bash argosbx.sh install
 
-# 安装完成后直接运行快捷管理台：
-sudo ${alias}`;
+# 安装完成后可用的 7 个快捷命令：
+${alias} list   # 查看节点与运行状态
+${alias} upx    # 升级 Xray-core
+${alias} ups    # 升级 sing-box
+${alias} upa    # 升级 cloudflared
+${alias} res    # 重启全部服务
+${alias} del    # 安全卸载`;
 
   const dockerCommands = `cd private-argosbx
 cp env.example .env
@@ -132,10 +139,10 @@ docker compose ps`;
         <ol className="mt-8 space-y-10 pb-12">
           <li>
             <h2 className="text-base font-semibold text-slate-900">
-              01. 推送 13 个文件到你的私有仓库
+              01. 推送 22 个文件到你的私有仓库并托管快捷网站
             </h2>
             <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
-              建议新建一个 <strong className="font-semibold text-slate-900">Private（私有）</strong> 仓库托管这些文件。推送后 <button type="button" onClick={() => onInspectFile('.github/workflows/verify.yml')} className="font-mono text-xs text-blue-700 hover:underline">verify.yml</button> 会自动运行 ShellCheck、JSON 语法校验和 SHA-256 核验。
+              仓库已包含独立快捷站 <button type="button" onClick={() => onInspectFile('index.html')} className="font-mono text-xs text-blue-700 hover:underline">index.html</button> 与自动化审计 <button type="button" onClick={() => onInspectFile('.github/workflows/verify.yml')} className="font-mono text-xs text-blue-700 hover:underline">verify.yml</button>。推送后可在 GitHub 仓库 <strong className="font-semibold text-slate-900">Settings → Pages</strong> 选择 <code className="rounded bg-slate-200/70 px-1 py-0.5 font-mono text-xs">main</code> 分支发布你的专属快捷网站。
             </p>
             <CommandBlock
               id="push"
@@ -182,12 +189,14 @@ docker compose ps`;
             <h2 className="text-base font-semibold text-slate-900">核心文件速查</h2>
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
               {[
-                { path: 'argosbx.sh', desc: '自控多核主脚本，兼容 argosbx 环境变量风格' },
-                { path: 'xray/config.json', desc: 'VLESS Reality / XHTTP / WS 与 WARP 分流' },
-                { path: 'sing-box/config.json', desc: 'VMess-WS / Hy2 / TUIC / AnyTLS / SS-2022' },
-                { path: 'cloudflared/config.yml', desc: `Argo ${config.argoMode} 隧道（${config.argoTarget}）` },
-                { path: 'docker-compose.yml', desc: '官方镜像只读加固编排' },
-                { path: 'sub-links.txt', desc: '客户端节点 URI 模板与 Base64 订阅预览' },
+                { path: 'index.html', desc: '可独立托管的私有 ArgoSBX 一键快捷网站' },
+                { path: 'argosbx.sh', desc: '15 协议 / 15 种 WARP 组合 / 7 快捷命令主脚本' },
+                { path: 'sap.sh', desc: 'PaaS 基础 Argo 隧道部署脚本' },
+                { path: 'sapsbxh.sh', desc: '双核 + Argo + 订阅 PaaS 脚本' },
+                { path: 'container/nodejs/start.sh', desc: 'Node.js 容器平台启动入口' },
+                { path: '_worker.js', desc: 'Cloudflare Workers 自控反向代理模板' },
+                { path: 'xray/config.json', desc: '6 个 Xray 协议与 WARP WireGuard 出站' },
+                { path: 'sing-box/config.json', desc: '9 个 sing-box 协议与 WARP endpoint' },
               ].map((item) => (
                 <button
                   key={item.path}

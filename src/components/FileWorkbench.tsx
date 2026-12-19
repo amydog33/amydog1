@@ -7,6 +7,7 @@ import {
   FileCode2,
   FileJson2,
   FileText,
+  Globe,
   Search,
   ShieldCheck,
   Terminal,
@@ -27,15 +28,19 @@ interface FileWorkbenchProps {
 }
 
 const GROUP_ORDER: GeneratedFile['group'][] = [
-  '核心脚本',
+  '快捷站与脚本',
+  'PaaS 与容器',
   '内核与隧道配置',
-  '容器与订阅',
   '完整性与审计',
   '文档',
 ];
 
 function getFileIcon(file: GeneratedFile) {
   switch (file.language) {
+    case 'html':
+      return Globe;
+    case 'javascript':
+      return FileCode2;
     case 'bash':
       return Terminal;
     case 'json':

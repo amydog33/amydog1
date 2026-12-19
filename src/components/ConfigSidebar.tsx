@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { ChevronDown, ChevronRight, Dices, FolderHeart, RotateCcw } from 'lucide-react';
 import {
   PROTOCOL_CATALOG,
+  WARP_COMBO_OPTIONS,
   type ArgoMode,
   type ArgoProtocol,
   type ArgoSbxConfig,
   type ArgoTarget,
   type SavedProfile,
   type StackPriority,
-  type WarpRoutingMode,
+  type WarpComboMode,
 } from '../types/argosbx';
 import { clientIdToReserved, validateWireGuardKey } from '../lib/crypto';
 
@@ -64,7 +65,7 @@ export function ConfigSidebar({
       <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
         <div className="min-w-0">
           <h2 className="text-sm font-semibold text-slate-900">ArgoSBX 私域参数</h2>
-          <p className="text-xs text-slate-500">已启用 {enabledCount} 个协议 · 实时生成 13 个文件</p>
+          <p className="text-xs text-slate-500">已启用 {enabledCount}/{PROTOCOL_CATALOG.length} 协议 · 实时生成 22 个文件</p>
         </div>
         <div className="flex items-center gap-1 shrink-0">
           <button
@@ -556,14 +557,14 @@ export function ConfigSidebar({
               <select
                 id="cfg-warp-mode"
                 value={config.warpMode}
-                onChange={(e) => onChange('warpMode', e.target.value as WarpRoutingMode)}
+                onChange={(e) => onChange('warpMode', e.target.value as WarpComboMode)}
                 className={`${inputBase} border-slate-300`}
               >
-                <option value="off">关闭 WARP 出站</option>
-                <option value="split-media">仅 AI / 流媒体走 WARP（推荐）</option>
-                <option value="all-xray">Xray 全部流量走 WARP</option>
-                <option value="all-singbox">sing-box 全部流量走 WARP</option>
-                <option value="all-both">双核全部流量走 WARP</option>
+                {WARP_COMBO_OPTIONS.map((opt) => (
+                  <option key={opt.value || 'local'} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
             </div>
 

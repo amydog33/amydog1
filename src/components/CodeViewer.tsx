@@ -15,6 +15,56 @@ interface Token {
 function tokenizeLine(line: string, language: FileLanguage): Token[] {
   if (!line) return [{ text: '' }];
 
+  if (language === 'html') {
+    if (/^\s*<!--/.test(line)) return [{ text: line, className: 'text-slate-400 italic' }];
+    const tokens: Token[] = [];
+    const regex = /(<\/?[a-zA-Z0-9-]+|\/?>|"[^"]*"|\b(?:class|id|type|value|placeholder|href|rel|target|charset|name|content|lang|data-[a-z-]+)=)/g;
+    let lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = regex.exec(line)) !== null) {
+      if (match.index > lastIndex) {
+        tokens.push({ text: line.slice(lastIndex, match.index), className: 'text-slate-200' });
+      }
+      const val = match[0];
+      if (val.startsWith('<') || val.endsWith('>')) {
+        tokens.push({ text: val, className: 'text-sky-300' });
+      } else if (val.startsWith('"')) {
+        tokens.push({ text: val, className: 'text-emerald-300' });
+      } else {
+        tokens.push({ text: val, className: 'text-amber-200' });
+      }
+      lastIndex = regex.lastIndex;
+    }
+    if (lastIndex < line.length) {
+      tokens.push({ text: line.slice(lastIndex), className: 'text-slate-200' });
+    }
+    return tokens;
+  }
+
+  if (language === 'javascript') {
+    if (/^\s*\/\//.test(line)) return [{ text: line, className: 'text-slate-400 italic' }];
+    const tokens: Token[] = [];
+    const regex = /("([^"\\]|\\.)*"|'[^']*'|\b(?:export|default|async|function|const|let|var|if|else|return|new|await|try|catch|true|false|null)\b)/g;
+    let lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = regex.exec(line)) !== null) {
+      if (match.index > lastIndex) {
+        tokens.push({ text: line.slice(lastIndex, match.index), className: 'text-slate-200' });
+      }
+      const val = match[0];
+      if (val.startsWith('"') || val.startsWith("'")) {
+        tokens.push({ text: val, className: 'text-emerald-300' });
+      } else {
+        tokens.push({ text: val, className: 'text-sky-300 font-medium' });
+      }
+      lastIndex = regex.lastIndex;
+    }
+    if (lastIndex < line.length) {
+      tokens.push({ text: line.slice(lastIndex), className: 'text-slate-200' });
+    }
+    return tokens;
+  }
+
   if (language === 'dockerfile') {
     if (/^\s*#/.test(line)) return [{ text: line, className: 'text-slate-400 italic' }];
     const m = line.match(/^(\s*)(FROM|ARG|ENV|RUN|WORKDIR|CMD|COPY|ADD|ENTRYPOINT|EXPOSE)(\s+)(.*)$/);

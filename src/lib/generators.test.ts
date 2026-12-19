@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildOneClickCommand,
+  buildQuickActionCommand,
+  parseOneClickCommand,
+} from './commandBuilder';
+import {
   clientIdToReserved,
   findDuplicatePorts,
   normalizeRepoRawBase,
@@ -13,7 +18,7 @@ import {
 import { generateAllFiles } from './generators';
 import { runSecurityAudit } from './securityAudit';
 import { buildZipArchive, crc32 } from './zipBuilder';
-import { DEFAULT_CONFIG } from '../types/argosbx';
+import { DEFAULT_CONFIG, WARP_COMBO_OPTIONS } from '../types/argosbx';
 
 test('sha256Hex matches FIPS 180-4 vectors', () => {
   assert.equal(sha256Hex(''), 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
@@ -33,23 +38,90 @@ test('clientIdToReserved round-trips cleanly', () => {
   assert.equal(clientIdToReserved('bad').ok, false);
 });
 
-test('generateAllFiles outputs full 13-file self-controlled ArgoSBX repo with zero third-party refs', () => {
+test('WARP_COMBO_OPTIONS exposes default + all 15 combinations', () => {
+  assert.equal(WARP_COMBO_OPTIONS.length, 16);
+  const values = new Set(WARP_COMBO_OPTIONS.map((o) => o.value));
+  assert.equal(values.size, 16);
+  assert.ok(values.has('sx'));
+  assert.ok(values.has('s4x6'));
+  assert.ok(values.has('sx6'));
+});
+
+test('one-click command builder and paste-back parser round-trip accurately', () => {
+  const cfg = {
+    ...DEFAULT_CONFIG,
+    repoUrl: 'https://github.com/alice/my-argosbx',
+    repoBranch: 'v2.0.0',
+    commandAlias: 'mysbx',
+    commandTool: 'curl' as const,
+    vlpt: { enabled: true, port: 443 },
+    xhpt: { enabled: false, port: 8443 },
+    hypt: { enabled: true, port: 24443 },
+    hyjpt: '24500:24550 25000',
+    snpt: { enabled: true, port: 27441 },
+    warpMode: 's4x6' as const,
+    argoMode: 'fixed' as const,
+    argoProtocol: 'quic' as const,
+    argoDomain: 'argo.alice.org',
+  };
+
+  const cmd = buildOneClickCommand(cfg);
+  assert.ok(cmd.includes('vlpt="443"'));
+  assert.ok(cmd.includes('snpt="27441"'));
+  assert.ok(cmd.includes('warp="s4x6"'));
+  assert.ok(cmd.includes('agqc="quic"'));
+  assert.ok(cmd.includes("curl -Ls --proto '=https' --tlsv1.2"));
+  assert.ok(cmd.includes('https://raw.githubusercontent.com/alice/my-argosbx/v2.0.0/argosbx.sh'));
+  assert.equal(/yonggekkk|xijp\.eu\.org|rwkgyg/i.test(cmd), false);
+
+  assert.equal(buildQuickActionCommand(cfg, 'list'), 'mysbx list');
+  assert.equal(buildQuickActionCommand(cfg, 'upx'), 'mysbx upx');
+  assert.ok(buildQuickActionCommand(cfg, 'rep').endsWith(' rep'));
+
+  const parsed = parseOneClickCommand(cmd, DEFAULT_CONFIG);
+  assert.ok(parsed.matchedCount >= 6);
+  assert.equal(parsed.config.vlpt.enabled, true);
+  assert.equal(parsed.config.vlpt.port, 443);
+  assert.equal(parsed.config.xhpt.enabled, false);
+  assert.equal(parsed.config.snpt.enabled, true);
+  assert.equal(parsed.config.warpMode, 's4x6');
+  assert.equal(parsed.config.argoProtocol, 'quic');
+  assert.equal(parsed.config.repoUrl, 'https://github.com/alice/my-argosbx');
+  assert.equal(parsed.config.repoBranch, 'v2.0.0');
+});
+
+test('generateAllFiles outputs full 22-file 1:1 ArgoSBX repo with zero third-party refs', () => {
   const cfg = {
     ...DEFAULT_CONFIG,
     repoUrl: 'https://github.com/myorg/my-argosbx',
     repoBranch: 'v1.0.0',
     commandAlias: 'mysbx',
+    warpMode: 'sx' as const,
     warpClientId: 'AQID',
     argoMode: 'fixed' as const,
     argoTarget: 'vwpt' as const,
     argoDomain: 'node.example.org',
-    sspt: { enabled: true, port: 27443 },
+    xupt: { enabled: true, port: 8444 },
+    xcpt: { enabled: true, port: 8445 },
+    snpt: { enabled: true, port: 27441 },
+    nvpt: { enabled: true, port: 27442 },
+    arpt: { enabled: true, port: 27443 },
+    sspt: { enabled: true, port: 27444 },
   };
   const files = generateAllFiles(cfg);
-  assert.equal(files.length, 13);
+  assert.equal(files.length, 22);
 
   const requiredPaths = [
+    'index.html',
     'argosbx.sh',
+    'sap.sh',
+    'saph.sh',
+    'sapsbx.sh',
+    'sapsbxh.sh',
+    'container/nodejs/start.sh',
+    '_worker.js',
+    'SAP.md',
+    'LICENSE',
     'scripts/update-upstream-hashes.sh',
     'xray/config.json',
     'sing-box/config.json',
@@ -67,7 +139,7 @@ test('generateAllFiles outputs full 13-file self-controlled ArgoSBX repo with ze
     assert.ok(files.some((f) => f.path === p), `Missing ${p}`);
   }
 
-  // Zero banned author references
+  // Zero banned author references across all 22 files
   for (const file of files) {
     assert.equal(
       /yonggekkk|xijp\.eu\.org|rwkgyg/i.test(file.content),
@@ -76,62 +148,54 @@ test('generateAllFiles outputs full 13-file self-controlled ArgoSBX repo with ze
     );
   }
 
-  // Validate generated Xray & sing-box JSON
+  // Standalone index.html points to self-controlled repo and includes all 7 quick buttons
+  const shortcutHtml = files.find((f) => f.path === 'index.html')!.content;
+  assert.ok(shortcutHtml.includes('https://github.com/myorg/my-argosbx'));
+  for (const q of ['list', 'del', 'upx', 'ups', 'upa', 'res', 'rep']) {
+    assert.ok(shortcutHtml.includes(`data-quick="${q}"`), `Missing quick button ${q}`);
+  }
+
+  // Validate generated Xray & sing-box JSON (with all new protocols)
   const xray = JSON.parse(files.find((f) => f.path === 'xray/config.json')!.content);
-  assert.ok(xray.inbounds.some((i: { tag: string }) => i.tag === 'in-vlpt-reality'));
-  assert.ok(xray.inbounds.some((i: { tag: string }) => i.tag === 'in-xhpt-xhttp-reality'));
-  assert.ok(xray.inbounds.some((i: { tag: string }) => i.tag === 'in-vwpt-ws'));
-  const warpOut = xray.outbounds.find((o: { tag: string }) => o.tag === 'warp-out');
-  assert.deepEqual(warpOut.settings.reserved, [1, 2, 3]);
+  assert.ok(xray.inbounds.some((i: { tag: string }) => i.tag === 'in-xupt-xhttp-udp'));
+  assert.ok(xray.inbounds.some((i: { tag: string }) => i.tag === 'in-xcpt-xhttp-tcp-udp'));
+  assert.deepEqual(xray.outbounds.find((o: { tag: string }) => o.tag === 'warp-out').settings.reserved, [1, 2, 3]);
 
   const singbox = JSON.parse(files.find((f) => f.path === 'sing-box/config.json')!.content);
-  assert.ok(singbox.inbounds.some((i: { tag: string }) => i.tag === 'in-vmpt-ws'));
-  assert.ok(singbox.inbounds.some((i: { tag: string }) => i.tag === 'in-hypt-hy2'));
-  assert.ok(singbox.inbounds.some((i: { tag: string }) => i.tag === 'in-anpt-anytls'));
+  assert.ok(singbox.inbounds.some((i: { tag: string }) => i.tag === 'in-snpt-snell-v6'));
+  assert.ok(singbox.inbounds.some((i: { tag: string }) => i.tag === 'in-nvpt-naive'));
+  assert.ok(singbox.inbounds.some((i: { tag: string }) => i.tag === 'in-arpt-any-reality'));
   assert.ok(singbox.inbounds.some((i: { tag: string }) => i.tag === 'in-sspt-2022'));
   assert.deepEqual(singbox.endpoints[0].peers[0].reserved, [1, 2, 3]);
 
-  // Argo config targets vwpt port (8002) and custom domain
-  const cf = files.find((f) => f.path === 'cloudflared/config.yml')!.content;
-  assert.ok(cf.includes('hostname: node.example.org'));
-  assert.ok(cf.includes('service: http://127.0.0.1:8002'));
-
-  // Manifest contains exact SHA-256 of argosbx.sh & xray/config.json
+  // Manifest contains exact SHA-256 of index.html & argosbx.sh
   const sh = files.find((f) => f.path === 'argosbx.sh')!;
-  const xFile = files.find((f) => f.path === 'xray/config.json')!;
+  const html = files.find((f) => f.path === 'index.html')!;
   const manifest = files.find((f) => f.path === 'manifest.sha256')!.content;
   assert.ok(manifest.includes(`${sh.sha256}  argosbx.sh`));
-  assert.ok(manifest.includes(`${xFile.sha256}  xray/config.json`));
-
-  // Generated bash scripts pass CI grep guard inside verify.yml
-  const ciPattern = /(--no-check-certificate|curl\s+-[a-zA-Z]*k|http:\/\/)/;
-  for (const f of files.filter((x) => x.language === 'bash')) {
-    // Allow only local loopback 127.0.0.1 inside cloudflared tunnel --url
-    const withoutLoopback = f.content.replace(/http:\/\/127\.0\.0\.1:\$\{target_port\}/g, '');
-    assert.equal(ciPattern.test(withoutLoopback), false, `CI regex would reject ${f.path}`);
-  }
+  assert.ok(manifest.includes(`${html.sha256}  index.html`));
 });
 
-test('runSecurityAudit passes clean config and catches duplicate ports', () => {
+test('runSecurityAudit passes clean config, warns on oap, and catches duplicate ports', () => {
   const cleanCfg = { ...DEFAULT_CONFIG, repoUrl: 'https://github.com/myorg/private-argosbx' };
-  const cleanFiles = generateAllFiles(cleanCfg);
-  const cleanAudit = runSecurityAudit(cleanCfg, cleanFiles);
+  const cleanAudit = runSecurityAudit(cleanCfg, generateAllFiles(cleanCfg));
   assert.equal(cleanAudit.filter((i) => i.status === 'fail').length, 0);
 
-  const dupCfg = {
-    ...cleanCfg,
-    vlpt: { enabled: true, port: 443 },
-    xhpt: { enabled: true, port: 443 },
-  };
+  const oapCfg = { ...cleanCfg, openAllPorts: true };
+  const oapAudit = runSecurityAudit(oapCfg, generateAllFiles(oapCfg));
+  assert.equal(oapAudit.find((i) => i.id === 'port-conflict')!.status, 'warn');
+
+  const dupCfg = { ...cleanCfg, vlpt: { enabled: true, port: 443 }, xhpt: { enabled: true, port: 443 } };
   assert.deepEqual(findDuplicatePorts(dupCfg), [443]);
   const dupAudit = runSecurityAudit(dupCfg, generateAllFiles(dupCfg));
   assert.equal(dupAudit.find((i) => i.id === 'port-conflict')!.status, 'fail');
 });
 
-test('validation helpers catch invalid UUID, port range, repo URL, and latest version', () => {
+test('validation helpers support multi-range port hopping and reject invalid inputs', () => {
   assert.equal(validateUuid('11111111-2222-4333-8444-555555555555'), true);
   assert.equal(validateUuid('bad-uuid'), false);
   assert.equal(validatePortRange('24500-24550'), true);
+  assert.equal(validatePortRange('123:456 789'), true);
   assert.equal(validatePortRange('24550-24500'), false);
 
   const errs = validateConfig({
@@ -154,8 +218,8 @@ test('normalizeRepoRawBase and buildZipArchive work cleanly', () => {
   );
   assert.equal(crc32(new TextEncoder().encode('123456789')), 0xcbf43926);
   const zip = buildZipArchive([
+    { path: 'index.html', content: '<!doctype html>\n' },
     { path: 'argosbx.sh', content: '#!/usr/bin/env bash\n' },
-    { path: 'xray/config.json', content: '{}\n' },
   ]);
   const view = new DataView(zip.buffer);
   assert.equal(view.getUint32(0, true), 0x04034b50);

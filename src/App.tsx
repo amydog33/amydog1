@@ -4,6 +4,7 @@ import { ConfigSidebar } from './components/ConfigSidebar';
 import { DeployGuideView } from './components/DeployGuideView';
 import { FileWorkbench } from './components/FileWorkbench';
 import { ProfileManagerModal } from './components/ProfileManagerModal';
+import { ShortcutSiteView } from './components/ShortcutSiteView';
 import { TopBar } from './components/TopBar';
 import { validateConfig } from './lib/crypto';
 import { generateAllFiles } from './lib/generators';
@@ -36,8 +37,8 @@ function triggerDownload(blob: Blob, filename: string) {
 
 export default function App() {
   const [config, setConfig] = useState<ArgoSbxConfig>(() => loadDraftConfig());
-  const [activeView, setActiveView] = useState<AppView>('workbench');
-  const [selectedPath, setSelectedPath] = useState<string>('argosbx.sh');
+  const [activeView, setActiveView] = useState<AppView>('shortcut');
+  const [selectedPath, setSelectedPath] = useState<string>('index.html');
   const [savedProfiles, setSavedProfiles] = useState<SavedProfile[]>(() => loadSavedProfiles());
   const [profilesOpen, setProfilesOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -82,6 +83,14 @@ export default function App() {
     [showToast],
   );
 
+  const handleDownloadShortcutHtml = useCallback(() => {
+    const htmlFile = files.find((f) => f.path === 'index.html');
+    if (!htmlFile) return;
+    const blob = new Blob([htmlFile.content], { type: 'text/html;charset=utf-8' });
+    triggerDownload(blob, 'index.html');
+    showToast('已下载独立快捷站 index.html（可直接托管至 GitHub Pages）');
+  }, [files, showToast]);
+
   const handleDownloadZip = useCallback(() => {
     const archive = buildZipArchive(files.map((f) => ({ path: f.path, content: f.content })));
     const buffer = archive.buffer.slice(
@@ -93,15 +102,18 @@ export default function App() {
     showToast(`已打包下载 private-argosbx-kit.zip（${files.length} 个文件）`);
   }, [files, showToast]);
 
-  const handleCopyFile = useCallback(async (file: GeneratedFile): Promise<boolean> => {
-    try {
-      await navigator.clipboard.writeText(file.content);
-      return true;
-    } catch {
-      showToast('剪贴板访问受限，请直接下载此文件');
-      return false;
-    }
-  }, [showToast]);
+  const handleCopyFile = useCallback(
+    async (file: GeneratedFile): Promise<boolean> => {
+      try {
+        await navigator.clipboard.writeText(file.content);
+        return true;
+      } catch {
+        showToast('剪贴板访问受限，请直接下载此文件');
+        return false;
+      }
+    },
+    [showToast],
+  );
 
   const handleSaveProfile = useCallback(
     (name: string) => {
@@ -144,50 +156,72 @@ export default function App() {
     setActiveView('workbench');
   }, []);
 
+  const isShortcut = activeView === 'shortcut';
+
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+    <div
+      className={`flex min-h-screen flex-col ${
+        isShortcut ? 'bg-[#0b1120] text-slate-100' : 'bg-slate-50 text-slate-900'
+      }`}
+    >
       <TopBar
         activeView={activeView}
         onChangeView={setActiveView}
         onDownloadZip={handleDownloadZip}
         hasValidationErrors={Object.keys(errors).length > 0}
+        fileCount={files.length}
       />
 
-      <main className="flex flex-1 flex-col lg:flex-row">
-        <ConfigSidebar
-          config={config}
-          errors={errors}
-          onChange={handleFieldChange}
-          onReset={handleReset}
-          savedProfiles={savedProfiles}
-          onOpenProfiles={() => setProfilesOpen(true)}
-        />
-
-        {activeView === 'workbench' && (
-          <FileWorkbench
-            files={files}
-            selectedPath={selectedPath}
-            onSelectPath={setSelectedPath}
-            onDownloadFile={handleDownloadFile}
-            onCopyFile={handleCopyFile}
-            auditFailCount={auditFailCount}
-            auditWarnCount={auditWarnCount}
-            onOpenAudit={() => setActiveView('audit')}
-          />
-        )}
-
-        {activeView === 'audit' && (
-          <AuditView items={auditItems} onInspectFile={handleInspectFile} />
-        )}
-
-        {activeView === 'guide' && (
-          <DeployGuideView
+      {isShortcut ? (
+        <main className="flex flex-1 flex-col">
+          <ShortcutSiteView
             config={config}
-            onDownloadZip={handleDownloadZip}
+            errors={errors}
+            onChange={handleFieldChange}
+            onReplaceConfig={setConfig}
+            onReset={handleReset}
+            onDownloadShortcutHtml={handleDownloadShortcutHtml}
             onInspectFile={handleInspectFile}
+            onNotify={showToast}
           />
-        )}
-      </main>
+        </main>
+      ) : (
+        <main className="flex flex-1 flex-col lg:flex-row">
+          <ConfigSidebar
+            config={config}
+            errors={errors}
+            onChange={handleFieldChange}
+            onReset={handleReset}
+            savedProfiles={savedProfiles}
+            onOpenProfiles={() => setProfilesOpen(true)}
+          />
+
+          {activeView === 'workbench' && (
+            <FileWorkbench
+              files={files}
+              selectedPath={selectedPath}
+              onSelectPath={setSelectedPath}
+              onDownloadFile={handleDownloadFile}
+              onCopyFile={handleCopyFile}
+              auditFailCount={auditFailCount}
+              auditWarnCount={auditWarnCount}
+              onOpenAudit={() => setActiveView('audit')}
+            />
+          )}
+
+          {activeView === 'audit' && (
+            <AuditView items={auditItems} onInspectFile={handleInspectFile} />
+          )}
+
+          {activeView === 'guide' && (
+            <DeployGuideView
+              config={config}
+              onDownloadZip={handleDownloadZip}
+              onInspectFile={handleInspectFile}
+            />
+          )}
+        </main>
+      )}
 
       <ProfileManagerModal
         isOpen={profilesOpen}

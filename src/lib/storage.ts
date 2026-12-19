@@ -1,7 +1,7 @@
-import { DEFAULT_CONFIG, type ArgoSbxConfig, type SavedProfile } from '../types/argosbx';
+import { ALL_PROTOCOL_KEYS, DEFAULT_CONFIG, type ArgoSbxConfig, type SavedProfile } from '../types/argosbx';
 
-const STORAGE_KEY_PROFILES = 'private_argosbx_studio_profiles_v1';
-const STORAGE_KEY_DRAFT = 'private_argosbx_studio_draft_v1';
+const STORAGE_KEY_PROFILES = 'private_argosbx_studio_profiles_v2';
+const STORAGE_KEY_DRAFT = 'private_argosbx_studio_draft_v2';
 
 function isRecord(val: unknown): val is Record<string, unknown> {
   return typeof val === 'object' && val !== null && !Array.isArray(val);
@@ -9,20 +9,20 @@ function isRecord(val: unknown): val is Record<string, unknown> {
 
 function mergeConfig(partial: unknown): ArgoSbxConfig {
   if (!isRecord(partial)) return DEFAULT_CONFIG;
-  return {
+  const merged: ArgoSbxConfig = {
     ...DEFAULT_CONFIG,
     ...partial,
-    vlpt: isRecord(partial.vlpt) ? { ...DEFAULT_CONFIG.vlpt, ...partial.vlpt } as ArgoSbxConfig['vlpt'] : DEFAULT_CONFIG.vlpt,
-    xhpt: isRecord(partial.xhpt) ? { ...DEFAULT_CONFIG.xhpt, ...partial.xhpt } as ArgoSbxConfig['xhpt'] : DEFAULT_CONFIG.xhpt,
-    vxpt: isRecord(partial.vxpt) ? { ...DEFAULT_CONFIG.vxpt, ...partial.vxpt } as ArgoSbxConfig['vxpt'] : DEFAULT_CONFIG.vxpt,
-    vwpt: isRecord(partial.vwpt) ? { ...DEFAULT_CONFIG.vwpt, ...partial.vwpt } as ArgoSbxConfig['vwpt'] : DEFAULT_CONFIG.vwpt,
-    vmpt: isRecord(partial.vmpt) ? { ...DEFAULT_CONFIG.vmpt, ...partial.vmpt } as ArgoSbxConfig['vmpt'] : DEFAULT_CONFIG.vmpt,
-    hypt: isRecord(partial.hypt) ? { ...DEFAULT_CONFIG.hypt, ...partial.hypt } as ArgoSbxConfig['hypt'] : DEFAULT_CONFIG.hypt,
-    tupt: isRecord(partial.tupt) ? { ...DEFAULT_CONFIG.tupt, ...partial.tupt } as ArgoSbxConfig['tupt'] : DEFAULT_CONFIG.tupt,
-    anpt: isRecord(partial.anpt) ? { ...DEFAULT_CONFIG.anpt, ...partial.anpt } as ArgoSbxConfig['anpt'] : DEFAULT_CONFIG.anpt,
-    sspt: isRecord(partial.sspt) ? { ...DEFAULT_CONFIG.sspt, ...partial.sspt } as ArgoSbxConfig['sspt'] : DEFAULT_CONFIG.sspt,
-    sopt: isRecord(partial.sopt) ? { ...DEFAULT_CONFIG.sopt, ...partial.sopt } as ArgoSbxConfig['sopt'] : DEFAULT_CONFIG.sopt,
-  };
+  } as ArgoSbxConfig;
+
+  for (const key of ALL_PROTOCOL_KEYS) {
+    const raw = partial[key];
+    if (isRecord(raw)) {
+      merged[key] = { ...DEFAULT_CONFIG[key], ...raw } as ArgoSbxConfig[typeof key];
+    } else {
+      merged[key] = DEFAULT_CONFIG[key];
+    }
+  }
+  return merged;
 }
 
 export function loadDraftConfig(): ArgoSbxConfig {

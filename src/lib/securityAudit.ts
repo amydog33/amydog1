@@ -1,4 +1,4 @@
-import type { ArgoSbxConfig, AuditItem, GeneratedFile } from '../types/argosbx';
+import { ALL_PROTOCOL_KEYS, type ArgoSbxConfig, type AuditItem, type GeneratedFile } from '../types/argosbx';
 import {
   clientIdToReserved,
   findDuplicatePorts,
@@ -59,10 +59,8 @@ export function runSecurityAudit(config: ArgoSbxConfig, files: GeneratedFile[]):
   // 5. Duplicate ports
   const dupes = findDuplicatePorts(config);
 
-  // 6. Local-only binding for WS/XHTTP/SOCKS5/Sub
-  const hasAnyProtocol = ['vlpt', 'xhpt', 'vxpt', 'vwpt', 'vmpt', 'hypt', 'tupt', 'anpt', 'sspt', 'sopt'].some(
-    (k) => config[k as keyof ArgoSbxConfig] && (config[k as keyof ArgoSbxConfig] as { enabled?: boolean }).enabled,
-  );
+  // 6. Active protocols check
+  const hasAnyProtocol = ALL_PROTOCOL_KEYS.some((k) => config[k].enabled);
 
   // 7. Secret hygiene (no hardcoded Argo token or WARP private key)
   const hasToken = Boolean(config.argoToken.trim());
@@ -140,14 +138,16 @@ export function runSecurityAudit(config: ArgoSbxConfig, files: GeneratedFile[]):
     },
     {
       id: 'port-conflict',
-      title: '协议端口与订阅端口无冲突检查',
+      title: '协议端口、暴露面与防火墙检查',
       issueRef: '配置有效性',
-      status: !hasAnyProtocol ? 'warn' : dupes.length === 0 ? 'pass' : 'fail',
+      status: !hasAnyProtocol ? 'warn' : dupes.length > 0 ? 'fail' : config.openAllPorts ? 'warn' : 'pass',
       summary: !hasAnyProtocol
         ? '当前未启用任何入站协议'
-        : dupes.length === 0
-          ? '已启用的全部端口互不冲突'
-          : `检测到重复端口：${dupes.join(', ')}`,
+        : dupes.length > 0
+          ? `检测到重复端口：${dupes.join(', ')}`
+          : config.openAllPorts
+            ? '已开启 oap=yes（开放所有系统端口），建议仅在隔离环境使用'
+            : '已启用的全部端口互不冲突',
       detail: 'VLESS/VMess 回源、SOCKS5 与本地订阅端口均默认仅绑定 127.0.0.1，避免直接暴露公网。',
       affectedFiles: ['xray/config.json', 'sing-box/config.json'],
     },
