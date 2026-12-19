@@ -63,9 +63,9 @@ function splitHostPort(endpoint: string): { host: string; port: number } {
 }
 
 function getArgoTargetPort(config: NetBoxKitConfig): number {
-  if (config.argoTarget === 'vwpt') return config.vwpt.port;
-  if (config.argoTarget === 'vxpt') return config.vxpt.port;
-  return config.vmpt.port;
+  if (config.argoTarget === 'vwpt') return config.vwpt.port || 8002;
+  if (config.argoTarget === 'vxpt') return config.vxpt.port || 8001;
+  return config.vmpt.port || 8003;
 }
 
 function getArgoTargetPath(config: NetBoxKitConfig): string {
@@ -582,7 +582,7 @@ function buildEnvExample(config: NetBoxKitConfig): string {
     '# 本地订阅服务（仅绑定 127.0.0.1 回环）',
     `sub="${config.subEnabled ? 'yes' : 'no'}"`,
     `subid="${config.subId.trim()}"`,
-    `subpt="${config.subPort}"`,
+    `subpt="${config.subPort || 18080}"`,
     '',
     '# Cloudflare Argo 隧道',
     `argo="${config.argoMode === 'off' ? '' : config.argoTarget}"`,
@@ -776,13 +776,13 @@ set -euo pipefail
 APP_HOME="\${APP_HOME:-/tmp/netboxkit}"
 mkdir -p "\${APP_HOME}"
 
-export vmpt="\${vmpt:-${config.vmpt.port}}"
+export vmpt="\${vmpt:-${config.vmpt.port || 8003}}"
 export argo="\${argo:-${config.argoTarget}}"
 export argo_mode="\${argo_mode:-${config.argoMode === 'off' ? 'temp' : config.argoMode}}"
 export agqc="\${agqc:-${config.argoProtocol}}"
 export sub="\${sub:-${config.subEnabled ? 'yes' : 'no'}}"
 export subid="\${subid:-${config.subId.trim() || 'sub'}}"
-export subpt="\${subpt:-${config.subPort}}"
+export subpt="\${subpt:-${config.subPort || 18080}}"
 
 curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \\
   -o "\${APP_HOME}/netbox.sh" "${rawBase}/netbox.sh"
@@ -951,46 +951,53 @@ readonly CLOUDFLARED_VERSION="\${CLOUDFLARED_VERSION:-${config.cloudflaredVersio
 readonly WGCF_VERSION="\${WGCF_VERSION:-${config.wgcfVersion.trim()}}"
 readonly WGCF_VER_NUM="\${WGCF_VERSION#v}"
 
-APP_NAME="\${name:-${config.nodeName.trim() || 'private-vps'}}"
+APP_NAME="\${name:-${config.nodeName.trim()}}"
 UUID="\${uuid:-${config.uuid.trim()}}"
 REYM="\${reym:-${config.reym.trim()}}"
-SHORT_ID="\${short_id:-${config.shortId.trim() || 'a1b2c3d4'}}"
+SHORT_ID="\${short_id:-${config.shortId.trim()}}"
 CDNYM="\${cdnym:-${config.cdnym.trim()}}"
 CFIP="\${cfip:-${config.cfip.trim()}}"
 IPPZ="\${ippz:-${config.ippz}}"
 OPEN_ALL_PORTS="\${oap:-${config.openAllPorts ? 'yes' : 'no'}}"
 
-# Xray 协议端口（6 项）
-VLPT="\${vlpt:-${config.vlpt.enabled ? config.vlpt.port : ''}}"
-XHPT="\${xhpt:-${config.xhpt.enabled ? config.xhpt.port : ''}}"
-VXPT="\${vxpt:-${config.vxpt.enabled ? config.vxpt.port : ''}}"
-VWPT="\${vwpt:-${config.vwpt.enabled ? config.vwpt.port : ''}}"
-XUPT="\${xupt:-${config.xupt.enabled ? config.xupt.port : ''}}"
-XCPT="\${xcpt:-${config.xcpt.enabled ? config.xcpt.port : ''}}"
+# 记录哪些协议变量被显式传入（即使留空或为 0 也表示用户想启用并自动分配随机端口）
+_RAW_VLPT_SET="\${vlpt+1}"; _RAW_XHPT_SET="\${xhpt+1}"; _RAW_VXPT_SET="\${vxpt+1}"
+_RAW_VWPT_SET="\${vwpt+1}"; _RAW_XUPT_SET="\${xupt+1}"; _RAW_XCPT_SET="\${xcpt+1}"
+_RAW_VMPT_SET="\${vmpt+1}"; _RAW_HYPT_SET="\${hypt+1}"; _RAW_TUPT_SET="\${tupt+1}"
+_RAW_ANPT_SET="\${anpt+1}"; _RAW_SNPT_SET="\${snpt+1}"; _RAW_NVPT_SET="\${nvpt+1}"
+_RAW_ARPT_SET="\${arpt+1}"; _RAW_SSPT_SET="\${sspt+1}"; _RAW_SOPT_SET="\${sopt+1}"
 
-# sing-box 协议端口（9 项）
-VMPT="\${vmpt:-${config.vmpt.enabled ? config.vmpt.port : ''}}"
-HYPT="\${hypt:-${config.hypt.enabled ? config.hypt.port : ''}}"
+# Xray 协议端口（6 项，默认留空不启用）
+VLPT="\${vlpt:-${config.vlpt.enabled && config.vlpt.port ? config.vlpt.port : ''}}"
+XHPT="\${xhpt:-${config.xhpt.enabled && config.xhpt.port ? config.xhpt.port : ''}}"
+VXPT="\${vxpt:-${config.vxpt.enabled && config.vxpt.port ? config.vxpt.port : ''}}"
+VWPT="\${vwpt:-${config.vwpt.enabled && config.vwpt.port ? config.vwpt.port : ''}}"
+XUPT="\${xupt:-${config.xupt.enabled && config.xupt.port ? config.xupt.port : ''}}"
+XCPT="\${xcpt:-${config.xcpt.enabled && config.xcpt.port ? config.xcpt.port : ''}}"
+
+# sing-box 协议端口（9 项，默认留空不启用）
+VMPT="\${vmpt:-${config.vmpt.enabled && config.vmpt.port ? config.vmpt.port : ''}}"
+HYPT="\${hypt:-${config.hypt.enabled && config.hypt.port ? config.hypt.port : ''}}"
 HYJPT="\${hyjpt:-${config.hypt.enabled ? config.hyjpt.trim() : ''}}"
-TUPT="\${tupt:-${config.tupt.enabled ? config.tupt.port : ''}}"
-ANPT="\${anpt:-${config.anpt.enabled ? config.anpt.port : ''}}"
-SNPT="\${snpt:-${config.snpt.enabled ? config.snpt.port : ''}}"
-NVPT="\${nvpt:-${config.nvpt.enabled ? config.nvpt.port : ''}}"
-ARPT="\${arpt:-${config.arpt.enabled ? config.arpt.port : ''}}"
-SSPT="\${sspt:-${config.sspt.enabled ? config.sspt.port : ''}}"
-SOPT="\${sopt:-${config.sopt.enabled ? config.sopt.port : ''}}"
+TUPT="\${tupt:-${config.tupt.enabled && config.tupt.port ? config.tupt.port : ''}}"
+ANPT="\${anpt:-${config.anpt.enabled && config.anpt.port ? config.anpt.port : ''}}"
+SNPT="\${snpt:-${config.snpt.enabled && config.snpt.port ? config.snpt.port : ''}}"
+NVPT="\${nvpt:-${config.nvpt.enabled && config.nvpt.port ? config.nvpt.port : ''}}"
+ARPT="\${arpt:-${config.arpt.enabled && config.arpt.port ? config.arpt.port : ''}}"
+SSPT="\${sspt:-${config.sspt.enabled && config.sspt.port ? config.sspt.port : ''}}"
+SOPT="\${sopt:-${config.sopt.enabled && config.sopt.port ? config.sopt.port : ''}}"
 
-# Argo 隧道
+# Argo 隧道（默认关闭）
 ARGO_MODE="\${argo_mode:-${config.argoMode}}"
-ARGO_TARGET="\${argo:-${config.argoTarget}}"
+ARGO_TARGET="\${argo:-${config.argoMode === 'off' ? '' : config.argoTarget}}"
 ARGO_PROTO="\${agqc:-${config.argoProtocol}}"
 ARGO_DOMAIN="\${agn:-${config.argoMode === 'fixed' ? config.argoDomain.trim() : ''}}"
 ARGO_TOKEN="\${agk:-}"
 
-# 订阅与 15 种 WARP 出站组合
+# 订阅与 15 种 WARP 出站组合（默认关闭/本地直连）
 SUB_ENABLED="\${sub:-${config.subEnabled ? 'yes' : 'no'}}"
-SUB_ID="\${subid:-${config.subId.trim() || 'sub'}}"
-SUB_PORT="\${subpt:-${config.subPort}}"
+SUB_ID="\${subid:-${config.subId.trim()}}"
+SUB_PORT="\${subpt:-${config.subPort || ''}}"
 WARP_MODE="\${warp:-${config.warpMode}}"
 WARP_ENDPOINT="\${WARP_ENDPOINT:-${config.warpEndpoint.trim()}}"
 WARP_MTU="\${WARP_MTU:-${config.warpMtu}}"
@@ -999,10 +1006,72 @@ readonly APP_DIR="/etc/netboxkit"
 readonly BIN_DIR="/usr/local/bin"
 readonly HASH_FILE="\${APP_DIR}/upstream-hashes.env"
 
+USED_PORTS=" "
 c_info() { printf '[INFO] %s\\n' "$*"; }
 c_ok()   { printf '[OK]   %s\\n' "$*"; }
 c_warn() { printf '[WARN] %s\\n' "$*" >&2; }
 c_err()  { printf '[ERR]  %s\\n' "$*" >&2; exit 1; }
+
+pick_free_port() {
+  local p try=0
+  while (( try < 200 )); do
+    try=$((try + 1))
+    p=$((10000 + RANDOM % 50000))
+    [[ "\${USED_PORTS}" == *" \${p} "* ]] && continue
+    if command -v ss >/dev/null 2>&1; then
+      ss -tuln 2>/dev/null | grep -qE ":\${p}([[:space:]]|\$)" && continue
+    fi
+    USED_PORTS="\${USED_PORTS}\${p} "
+    printf '%s' "\${p}"
+    return 0
+  done
+  printf '%s' "$((20000 + RANDOM % 30000))"
+}
+
+resolve_port_var() {
+  local var_name="$1" is_set="$2" val="$3"
+  if [[ -n "\${val}" && "\${val}" != "0" ]]; then
+    if [[ "\${val}" =~ ^[0-9]+$ ]] && (( val >= 1 && val <= 65535 )); then
+      USED_PORTS="\${USED_PORTS}\${val} "
+      printf -v "\${var_name}" '%s' "\${val}"
+      return 0
+    fi
+    c_warn "变量 \${var_name} 端口无效（\${val}），已自动改为随机端口。"
+    printf -v "\${var_name}" '%s' "$(pick_free_port)"
+    return 0
+  fi
+  if [[ -n "\${is_set}" ]]; then
+    local rp
+    rp="$(pick_free_port)"
+    c_info "变量 \${var_name} 未指定端口，已自动分配随机端口: \${rp}"
+    printf -v "\${var_name}" '%s' "\${rp}"
+  else
+    printf -v "\${var_name}" '%s' ""
+  fi
+}
+
+resolve_all_ports() {
+  resolve_port_var VLPT "\${_RAW_VLPT_SET}" "\${VLPT}"
+  resolve_port_var XHPT "\${_RAW_XHPT_SET}" "\${XHPT}"
+  resolve_port_var VXPT "\${_RAW_VXPT_SET}" "\${VXPT}"
+  resolve_port_var VWPT "\${_RAW_VWPT_SET}" "\${VWPT}"
+  resolve_port_var XUPT "\${_RAW_XUPT_SET}" "\${XUPT}"
+  resolve_port_var XCPT "\${_RAW_XCPT_SET}" "\${XCPT}"
+  resolve_port_var VMPT "\${_RAW_VMPT_SET}" "\${VMPT}"
+  resolve_port_var HYPT "\${_RAW_HYPT_SET}" "\${HYPT}"
+  resolve_port_var TUPT "\${_RAW_TUPT_SET}" "\${TUPT}"
+  resolve_port_var ANPT "\${_RAW_ANPT_SET}" "\${ANPT}"
+  resolve_port_var SNPT "\${_RAW_SNPT_SET}" "\${SNPT}"
+  resolve_port_var NVPT "\${_RAW_NVPT_SET}" "\${NVPT}"
+  resolve_port_var ARPT "\${_RAW_ARPT_SET}" "\${ARPT}"
+  resolve_port_var SSPT "\${_RAW_SSPT_SET}" "\${SSPT}"
+  resolve_port_var SOPT "\${_RAW_SOPT_SET}" "\${SOPT}"
+  [[ -z "\${SUB_PORT}" || "\${SUB_PORT}" == "0" ]] && SUB_PORT="18080"
+  [[ -z "\${ARGO_TARGET}" ]] && ARGO_TARGET="vmpt"
+  if [[ -n "\${ARGO_DOMAIN}" && "\${ARGO_MODE}" == "off" ]]; then
+    ARGO_MODE="fixed"
+  fi
+}
 
 require_root() {
   [[ "\${EUID:-$(id -u)}" -eq 0 ]] || c_err "请使用 root 或 sudo 运行此脚本。"
@@ -1159,10 +1228,11 @@ EOF
   fi
 
   if [[ ! -f "\${APP_DIR}/certs/cert.pem" || ! -f "\${APP_DIR}/certs/private.key" ]]; then
+    local cert_cn="\${REYM:-www.microsoft.com}"
     openssl req -x509 -nodes -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 \\
       -keyout "\${APP_DIR}/certs/private.key" \\
       -out "\${APP_DIR}/certs/cert.pem" \\
-      -days 3650 -subj "/CN=\${REYM}" >/dev/null 2>&1
+      -days 3650 -subj "/CN=\${cert_cn}" >/dev/null 2>&1
     chmod 600 "\${APP_DIR}/certs/private.key"
   fi
 
@@ -1180,9 +1250,15 @@ EOF
 build_local_configs_and_links() {
   # shellcheck source=/dev/null
   source "\${APP_DIR}/reality.env"
-  local ss_key="" snell_psk="" server_ip=""
+  local ss_key="" snell_psk="" server_ip="" eff_reym="" eff_name="" eff_cfip="" eff_sid=""
   [[ -f "\${APP_DIR}/ss2022.key" ]] && ss_key="$(cat "\${APP_DIR}/ss2022.key")"
   [[ -f "\${APP_DIR}/snell.psk" ]] && snell_psk="$(cat "\${APP_DIR}/snell.psk")"
+  [[ -z "\${SUB_ID}" ]] && SUB_ID="\${UUID}"
+  [[ -z "\${SUB_PORT}" || "\${SUB_PORT}" == "0" ]] && SUB_PORT="18080"
+  eff_reym="\${REYM:-www.microsoft.com}"
+  eff_name="\${APP_NAME:-node}"
+  eff_cfip="\${CFIP:-www.visa.com.sg}"
+  eff_sid="\${SHORT_ID:-a1b2c3d4}"
 
   if [[ -n "\${WARP_MODE}" && ! -f "\${APP_DIR}/wgcf-profile.conf" && -x "\${BIN_DIR}/wgcf" ]]; then
     c_info "未检测到 wgcf-profile.conf，正在为 WARP 本地注册独立免费账号..."
@@ -1194,16 +1270,16 @@ build_local_configs_and_links() {
   mkdir -p "\${APP_DIR}/xray" "\${APP_DIR}/sing-box" "\${APP_DIR}/sub/\${SUB_ID}"
   APP_DIR="\${APP_DIR}" \\
   SERVER_IP="\${server_ip}" \\
-  APP_NAME="\${APP_NAME}" \\
+  APP_NAME="\${eff_name}" \\
   UUID="\${UUID}" \\
-  REYM="\${REYM}" \\
-  SHORT_ID="\${SHORT_ID}" \\
+  REYM="\${eff_reym}" \\
+  SHORT_ID="\${eff_sid}" \\
   REALITY_PRIVATE_KEY="\${REALITY_PRIVATE_KEY}" \\
   REALITY_PUBLIC_KEY="\${REALITY_PUBLIC_KEY}" \\
   SS_KEY="\${ss_key}" \\
   SNELL_PSK="\${snell_psk}" \\
   CDNYM="\${CDNYM}" \\
-  CFIP="\${CFIP}" \\
+  CFIP="\${eff_cfip}" \\
   IPPZ="\${IPPZ}" \\
   VLPT="\${VLPT}" XHPT="\${XHPT}" VXPT="\${VXPT}" VWPT="\${VWPT}" XUPT="\${XUPT}" XCPT="\${XCPT}" \\
   VMPT="\${VMPT}" HYPT="\${HYPT}" HYJPT="\${HYJPT}" TUPT="\${TUPT}" ANPT="\${ANPT}" SNPT="\${SNPT}" NVPT="\${NVPT}" ARPT="\${ARPT}" SSPT="\${SSPT}" SOPT="\${SOPT}" \\
@@ -1223,7 +1299,7 @@ rpub = env("REALITY_PUBLIC_KEY", "")
 ss_key = env("SS_KEY", "")
 snell_psk = env("SNELL_PSK", "")
 server_ip = env("SERVER_IP", "<SERVER_IP>") or "<SERVER_IP>"
-name = env("APP_NAME", "private-vps") or "private-vps"
+name = env("APP_NAME", "node") or "node"
 cfip = env("CDNYM", "") or env("CFIP", "www.visa.com.sg") or "www.visa.com.sg"
 ippz = env("IPPZ", "auto")
 argo_mode = env("ARGO_MODE", "off")
@@ -1232,7 +1308,7 @@ argo_domain = env("ARGO_DOMAIN", "") or "<TRYCLOUDFLARE_DOMAIN>"
 warp_mode = env("WARP_MODE", "")
 warp_ep = env("WARP_ENDPOINT", "engage.cloudflareclient.com:2408")
 warp_mtu = int(env("WARP_MTU", "1280") or "1280")
-sub_id = env("SUB_ID", "sub") or "sub"
+sub_id = env("SUB_ID", uuid) or uuid or "sub"
 
 def pnum(key):
     v = env(key, "").strip()
@@ -1391,6 +1467,7 @@ setup_hy2_port_hopping() {
     c_warn "未检测到 iptables，跳过 Hysteria2 端口跳跃规则。"
     return 0
   fi
+  local IFS=' '
   local tok start_p end_p
   for tok in \${HYJPT}; do
     if [[ "\${tok}" =~ ^([0-9]+)[-:]([0-9]+)$ ]]; then
@@ -1418,6 +1495,14 @@ open_firewall_if_requested() {
 
 install_services() {
   command -v systemctl >/dev/null 2>&1 || { c_warn "未检测到 systemd，请手动启动内核进程。"; return 0; }
+  local py_bin x_count s_count
+  py_bin="$(command -v python3 || true)"
+  x_count=0
+  s_count=0
+  if [[ -n "\${py_bin}" ]]; then
+    x_count="$("\${py_bin}" -c 'import json,sys; print(len(json.load(open(sys.argv[1])).get("inbounds",[])))' "\${APP_DIR}/xray/config.json" 2>/dev/null || echo 0)"
+    s_count="$("\${py_bin}" -c 'import json,sys; print(len(json.load(open(sys.argv[1])).get("inbounds",[])))' "\${APP_DIR}/sing-box/config.json" 2>/dev/null || echo 0)"
+  fi
 
   cat > /etc/systemd/system/netboxkit-xray.service <<EOF
 [Unit]
@@ -1458,24 +1543,53 @@ WantedBy=multi-user.target
 EOF
 
   systemctl daemon-reload
-  systemctl enable --now netboxkit-xray.service netboxkit-singbox.service
+  if (( x_count > 0 )); then
+    if "\${BIN_DIR}/xray" run -test -c "\${APP_DIR}/xray/config.json"; then
+      systemctl enable --now netboxkit-xray.service
+    else
+      c_warn "Xray 配置校验未通过，已跳过启动 netboxkit-xray 服务。"
+    fi
+  else
+    systemctl disable --now netboxkit-xray.service 2>/dev/null || true
+    c_info "未启用任何 Xray 协议，跳过 netboxkit-xray 服务。"
+  fi
+
+  if (( s_count > 0 )); then
+    if "\${BIN_DIR}/sing-box" check -c "\${APP_DIR}/sing-box/config.json"; then
+      systemctl enable --now netboxkit-singbox.service
+    else
+      c_warn "sing-box 配置校验未通过，已跳过启动 netboxkit-singbox 服务。"
+    fi
+  else
+    systemctl disable --now netboxkit-singbox.service 2>/dev/null || true
+    c_info "未启用任何 sing-box 协议，跳过 netboxkit-singbox 服务。"
+  fi
 
   if [[ "\${ARGO_MODE}" != "off" ]]; then
-    local target_port="\${VMPT:-8003}"
-    [[ "\${ARGO_TARGET}" == "vwpt" ]] && target_port="\${VWPT:-8002}"
-    [[ "\${ARGO_TARGET}" == "vxpt" ]] && target_port="\${VXPT:-8001}"
+    local target_port=""
+    case "\${ARGO_TARGET}" in
+      vwpt) target_port="\${VWPT}" ;;
+      vxpt) target_port="\${VXPT}" ;;
+      *)    target_port="\${VMPT}" ;;
+    esac
 
-    local cf_cmd="\${BIN_DIR}/cloudflared tunnel --no-autoupdate --protocol \${ARGO_PROTO} --url http://127.0.0.1:\${target_port}"
-    local env_line=""
-    if [[ "\${ARGO_MODE}" == "fixed" ]]; then
-      [[ -n "\${ARGO_TOKEN}" ]] || c_warn "未设置环境变量 agk (TUNNEL_TOKEN)，固定隧道将无法连接。"
-      printf 'TUNNEL_TOKEN=%s\\n' "\${ARGO_TOKEN}" > "\${APP_DIR}/argo.env"
-      chmod 600 "\${APP_DIR}/argo.env"
-      env_line="EnvironmentFile=\${APP_DIR}/argo.env"
-      cf_cmd="\${BIN_DIR}/cloudflared tunnel run --no-autoupdate --protocol \${ARGO_PROTO}"
-    fi
+    if [[ "\${ARGO_MODE}" == "fixed" && -z "\${ARGO_TOKEN}" ]]; then
+      systemctl disable --now netboxkit-argo.service 2>/dev/null || true
+      c_warn "未传入固定隧道 Token (agk)，已跳过 netboxkit-argo 启动（避免无效 Token 循环报错；传入 agk 后重跑 rep 即可启用）。"
+    elif [[ "\${ARGO_MODE}" == "temp" && -z "\${target_port}" ]]; then
+      systemctl disable --now netboxkit-argo.service 2>/dev/null || true
+      c_warn "临时隧道回源目标 (\${ARGO_TARGET}) 未启用，已跳过 netboxkit-argo 启动（请同时勾选对应协议如 vmpt/vwpt/vxpt）。"
+    else
+      local cf_cmd="\${BIN_DIR}/cloudflared tunnel --no-autoupdate --protocol \${ARGO_PROTO} --url http://127.0.0.1:\${target_port}"
+      local env_line=""
+      if [[ "\${ARGO_MODE}" == "fixed" ]]; then
+        printf 'TUNNEL_TOKEN=%s\\n' "\${ARGO_TOKEN}" > "\${APP_DIR}/argo.env"
+        chmod 600 "\${APP_DIR}/argo.env"
+        env_line="EnvironmentFile=\${APP_DIR}/argo.env"
+        cf_cmd="\${BIN_DIR}/cloudflared tunnel run --no-autoupdate --protocol \${ARGO_PROTO}"
+      fi
 
-    cat > /etc/systemd/system/netboxkit-argo.service <<EOF
+      cat > /etc/systemd/system/netboxkit-argo.service <<EOF
 [Unit]
 Description=NetBoxKit Cloudflare Tunnel
 After=network-online.target
@@ -1492,12 +1606,20 @@ NoNewPrivileges=true
 [Install]
 WantedBy=multi-user.target
 EOF
-    systemctl daemon-reload
-    systemctl enable --now netboxkit-argo.service
+      systemctl daemon-reload
+      systemctl enable --now netboxkit-argo.service
+    fi
+  else
+    systemctl disable --now netboxkit-argo.service 2>/dev/null || true
   fi
 
   if [[ "\${SUB_ENABLED}" == "yes" ]]; then
-    cat > /etc/systemd/system/netboxkit-sub.service <<EOF
+    if [[ -z "\${py_bin}" ]]; then
+      c_warn "未找到 python3，跳过本地订阅 HTTP 服务。"
+    else
+      [[ -z "\${SUB_ID}" ]] && SUB_ID="\${UUID}"
+      [[ -z "\${SUB_PORT}" || "\${SUB_PORT}" == "0" ]] && SUB_PORT="18080"
+      cat > /etc/systemd/system/netboxkit-sub.service <<EOF
 [Unit]
 Description=NetBoxKit Local Subscription HTTP
 After=network-online.target
@@ -1505,17 +1627,20 @@ After=network-online.target
 [Service]
 Type=simple
 WorkingDirectory=\${APP_DIR}/sub
-ExecStart=/usr/bin/python3 -m http.server \${SUB_PORT} --bind 127.0.0.1
+ExecStart=\${py_bin} -m http.server \${SUB_PORT} --bind 127.0.0.1
 Restart=on-failure
 NoNewPrivileges=true
 
 [Install]
 WantedBy=multi-user.target
 EOF
-    mkdir -p "\${APP_DIR}/sub/\${SUB_ID}"
-    systemctl daemon-reload
-    systemctl enable --now netboxkit-sub.service
-    c_ok "本地订阅服务仅监听 127.0.0.1:\${SUB_PORT}/\${SUB_ID}/"
+      mkdir -p "\${APP_DIR}/sub/\${SUB_ID}"
+      systemctl daemon-reload
+      systemctl enable --now netboxkit-sub.service
+      c_ok "本地订阅服务仅监听 127.0.0.1:\${SUB_PORT}/\${SUB_ID}/"
+    fi
+  else
+    systemctl disable --now netboxkit-sub.service 2>/dev/null || true
   fi
 }
 
@@ -1572,6 +1697,7 @@ install_shortcut() {
 
 run_install_flow() {
   install_deps
+  resolve_all_ports
   install_xray
   install_singbox
   [[ "\${ARGO_MODE}" != "off" ]] && install_cloudflared
@@ -1854,7 +1980,7 @@ export function generateAllFiles(config: NetBoxKitConfig): GeneratedFile[] {
       'PaaS 与容器',
       'bash',
       'PaaS 多协议扩展部署脚本（含 Hysteria2 / AnyTLS 环境变量默认）。',
-      buildPaaSScript(config, 'paash.sh', 'PaaS 扩展协议模式', `export hypt="\${hypt:-${config.hypt.port}}"\nexport anpt="\${anpt:-${config.anpt.port}}"\nexport argo_mode="temp"`),
+      buildPaaSScript(config, 'paash.sh', 'PaaS 扩展协议模式', `export hypt="\${hypt:-${config.hypt.port || 24443}}"\nexport anpt="\${anpt:-${config.anpt.port || 26443}}"\nexport argo_mode="temp"`),
     ),
     makeFile(
       'paasnb.sh',
@@ -1862,7 +1988,7 @@ export function generateAllFiles(config: NetBoxKitConfig): GeneratedFile[] {
       'PaaS 与容器',
       'bash',
       'sing-box + Argo 容器环境启动脚本。',
-      buildPaaSScript(config, 'paasnb.sh', 'sing-box + Argo 模式', `export vmpt="\${vmpt:-${config.vmpt.port}}"\nexport argo="\${argo:-vmpt}"\nexport argo_mode="temp"`),
+      buildPaaSScript(config, 'paasnb.sh', 'sing-box + Argo 模式', `export vmpt="\${vmpt:-${config.vmpt.port || 8003}}"\nexport argo="\${argo:-vmpt}"\nexport argo_mode="temp"`),
     ),
     makeFile(
       'paasnbh.sh',
@@ -1870,7 +1996,7 @@ export function generateAllFiles(config: NetBoxKitConfig): GeneratedFile[] {
       'PaaS 与容器',
       'bash',
       'Xray + sing-box 双核 + Argo + 本地订阅组合部署脚本。',
-      buildPaaSScript(config, 'paasnbh.sh', '双核 + Argo + 订阅模式', `export vmpt="\${vmpt:-${config.vmpt.port}}"\nexport vwpt="\${vwpt:-${config.vwpt.port}}"\nexport sub="\${sub:-yes}"\nexport argo_mode="temp"`),
+      buildPaaSScript(config, 'paasnbh.sh', '双核 + Argo + 订阅模式', `export vmpt="\${vmpt:-${config.vmpt.port || 8003}}"\nexport vwpt="\${vwpt:-${config.vwpt.port || 8002}}"\nexport sub="\${sub:-yes}"\nexport argo_mode="temp"`),
     ),
     makeFile(
       'container/nodejs/start.sh',

@@ -263,11 +263,11 @@ export function validateConfig(config: NetBoxKitConfig): Record<string, string> 
     errors.shortId = 'shortId 需为偶数位十六进制字符（2–16 位，如 a1b2c3d4）。';
   }
 
-  if (!config.reym.trim() || !/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(config.reym.trim())) {
+  if (config.reym.trim() && !/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(config.reym.trim())) {
     errors.reym = '请输入有效的 Reality 目标域名（例如 www.microsoft.com）。';
   }
 
-  if (config.hypt.enabled && !validatePortRange(config.hyjpt)) {
+  if (config.hyjpt.trim() && !validatePortRange(config.hyjpt)) {
     errors.hyjpt = '跳跃端口格式需为 起始-结束（如 24500-24550）。';
   }
 
@@ -291,13 +291,13 @@ export function validateConfig(config: NetBoxKitConfig): Record<string, string> 
   }
 
   for (const k of ALL_PROTOCOL_KEYS) {
-    if (config[k].enabled && !validatePort(config[k].port)) {
-      errors[k] = `${k} 端口必须在 1–65535 之间。`;
+    if (config[k].enabled && config[k].port !== 0 && !validatePort(config[k].port)) {
+      errors[k] = `${k} 端口必须在 1–65535 之间（或留空随机）。`;
     }
   }
 
-  if (config.subEnabled && !validatePort(config.subPort)) {
-    errors.subPort = '订阅服务端口必须在 1–65535 之间。';
+  if (config.subEnabled && config.subPort !== 0 && !validatePort(config.subPort)) {
+    errors.subPort = '订阅服务端口必须在 1–65535 之间（或留空默认 18080）。';
   }
 
   if (config.argoMode === 'fixed' && !config.argoDomain.trim()) {

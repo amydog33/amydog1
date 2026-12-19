@@ -54,11 +54,11 @@ const SHORT_QUICK_LABEL: Record<QuickAction, string> = {
 };
 
 const inputCls =
-  'w-full rounded-lg border border-[#d8d4c8] bg-[#faf9f6] px-2.5 py-2 text-xs text-[#16201c] placeholder:text-[#86918c] transition-colors focus:border-[#0f766e] focus:bg-white focus:outline-none';
+  'w-full rounded-lg border border-[#2c4038] bg-[#0c1311] px-2.5 py-2 text-xs text-[#e8f0ec] placeholder:text-[#5f746b] transition-colors focus:border-[#10b981] focus:bg-[#080d0b] focus:outline-none';
 const selectCls =
-  'w-full rounded-lg border border-[#d8d4c8] bg-[#faf9f6] px-2.5 py-2 text-xs text-[#16201c] transition-colors focus:border-[#0f766e] focus:bg-white focus:outline-none';
+  'w-full rounded-lg border border-[#2c4038] bg-[#0c1311] px-2.5 py-2 text-xs text-[#e8f0ec] transition-colors focus:border-[#10b981] focus:bg-[#080d0b] focus:outline-none';
 const keyCls =
-  'font-mono text-[10px] font-semibold tracking-tight text-[#0f766e]';
+  'font-mono text-[10px] font-semibold tracking-tight text-[#6ee7b7]';
 
 function ProtocolTile({
   meta,
@@ -78,8 +78,8 @@ function ProtocolTile({
     <div
       className={`rounded-xl border p-3 transition-all ${
         toggle.enabled
-          ? 'border-[#0f766e]/55 bg-[#eef7f5] shadow-[0_1px_2px_rgba(15,118,110,0.06)]'
-          : 'border-[#e4e1d8] bg-[#faf9f6] hover:border-[#cbc7ba]'
+          ? 'border-[#10b981]/55 bg-[#132620]'
+          : 'border-[#22312b] bg-[#0c1311] hover:border-[#2c4038]'
       }`}
     >
       <div className="flex items-start justify-between gap-2">
@@ -88,50 +88,51 @@ function ProtocolTile({
             type="checkbox"
             checked={toggle.enabled}
             onChange={(e) => onChange(meta.key, { ...toggle, enabled: e.target.checked })}
-            className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[#0f766e]"
+            className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[#10b981]"
           />
           <span className="min-w-0">
             <span
               className={`block truncate text-[12.5px] font-semibold leading-tight ${
-                toggle.enabled ? 'text-[#102420]' : 'text-[#424f4a]'
+                toggle.enabled ? 'text-[#e8f0ec]' : 'text-[#c7d6cf]'
               }`}
             >
               {meta.label}
             </span>
             <span className="mt-0.5 flex items-center gap-1.5 text-[10.5px]">
               <span className={keyCls}>{meta.key}</span>
-              <span className="text-[#8a948f]">·</span>
-              <span className="text-[#697570]">{engine}</span>
+              <span className="text-[#5f746b]">·</span>
+              <span className="text-[#8fa39a]">{engine}</span>
             </span>
           </span>
         </label>
       </div>
 
       <div className="mt-2.5 flex items-center gap-1.5">
-        <span className="shrink-0 whitespace-nowrap text-[10.5px] text-[#697570]">端口</span>
+        <span className="shrink-0 whitespace-nowrap text-[10.5px] text-[#8fa39a]">端口</span>
         <input
           type="number"
           min={1}
           max={65535}
           aria-label={`${meta.label} 端口`}
-          value={toggle.port}
+          value={toggle.port > 0 ? toggle.port : ''}
           placeholder={meta.placeholder}
           onChange={(e) => {
-            const val = Number(e.target.value);
+            const raw = e.target.value.trim();
+            const val = raw === '' ? 0 : Number(raw);
             onChange(meta.key, {
               ...toggle,
-              enabled: true,
-              port: Number.isFinite(val) ? val : toggle.port,
+              enabled: raw !== '' ? true : toggle.enabled,
+              port: Number.isFinite(val) ? val : 0,
             });
           }}
-          className={`w-full rounded-md border px-2 py-1 font-mono text-xs tabular-nums focus:border-[#0f766e] focus:outline-none ${
+          className={`w-full rounded-md border px-2 py-1 font-mono text-xs tabular-nums placeholder:text-[#5f746b] focus:border-[#10b981] focus:outline-none ${
             toggle.enabled
-              ? 'border-[#b7dad3] bg-white font-medium text-[#102420]'
-              : 'border-[#ddd9ce] bg-white/70 text-[#75817c]'
+              ? 'border-[#10b981]/45 bg-[#080d0b] font-medium text-[#e8f0ec]'
+              : 'border-[#2c4038] bg-[#080d0b] text-[#c7d6cf]'
           }`}
         />
       </div>
-      {error && <p className="mt-1 text-[10.5px] text-rose-700">{error}</p>}
+      {error && <p className="mt-1 text-[10.5px] text-rose-400">{error}</p>}
     </div>
   );
 }
@@ -217,22 +218,22 @@ export function ShortcutSiteView({
   }, [protoFilter]);
 
   return (
-    <div className="min-h-[calc(100vh-3.5rem)] flex-1 bg-[#f4f2ec] px-4 py-5 text-[#16201c] sm:px-6 sm:py-6">
+    <div className="min-h-[calc(100vh-3.5rem)] flex-1 bg-[#0b110f] px-4 py-5 text-[#e8f0ec] sm:px-6 sm:py-6">
       <div className="mx-auto flex max-w-[1380px] flex-col gap-5">
         {/* Clean Editorial Studio Header & Single-Repo Mode Switch */}
-        <section className="rounded-2xl border border-[#e2dfd6] bg-white px-5 py-4 shadow-[0_1px_3px_rgba(22,32,28,0.03)]">
+        <section className="rounded-2xl border border-[#22312b] bg-[#121a17] px-5 py-4">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-baseline gap-2.5">
-                <h1 className="text-lg font-bold tracking-tight text-[#121c19] sm:text-xl">
+                <h1 className="text-lg font-bold tracking-tight text-[#e8f0ec] sm:text-xl">
                   NetBoxKit 命令工作台
                 </h1>
-                <span className="font-mono text-xs font-medium text-[#0f766e]">
+                <span className="font-mono text-xs font-medium text-[#6ee7b7]">
                   {activeProtoCount}/15 协议已启用
                 </span>
               </div>
-              <p className="mt-1 text-xs leading-relaxed text-[#5a6661]">
-                只需你自己的<strong>一个公开 GitHub 仓库</strong>，就能同时托管脚本与 GitHub Pages 快捷网页（也可先用当前站点直链测试）。零第三方作者域名依赖，HTTPS 下强制 TLS 1.2+。
+              <p className="mt-1 text-xs leading-relaxed text-[#8fa39a]">
+                只需你自己的<strong className="text-[#d1fae5]">一个公开 GitHub 仓库</strong>，就能同时托管脚本与 GitHub Pages 快捷网页（也可先用当前站点直链测试）。零第三方作者域名依赖，HTTPS 下强制 TLS 1.2+。
               </p>
             </div>
 
@@ -240,7 +241,7 @@ export function ShortcutSiteView({
               <button
                 type="button"
                 onClick={() => onInspectFile('index.html')}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#d8d4c8] bg-[#faf9f6] px-3 py-1.5 text-xs font-medium text-[#2c3833] transition-colors hover:border-[#0f766e]/50 hover:bg-white"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#2c4038] bg-[#0c1311] px-3 py-1.5 text-xs font-medium text-[#d1e0d9] transition-colors hover:border-[#10b981]/50 hover:bg-[#132620]"
               >
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>预览独立 index.html</span>
@@ -248,7 +249,7 @@ export function ShortcutSiteView({
               <button
                 type="button"
                 onClick={onDownloadShortcutHtml}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#0f766e] bg-[#0f766e] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#115e59]"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#10b981] bg-[#10b981] px-3.5 py-1.5 text-xs font-bold text-[#05221a] transition-colors hover:bg-[#34d399]"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>下载快捷站 HTML</span>
@@ -256,16 +257,16 @@ export function ShortcutSiteView({
             </div>
           </div>
 
-          <div className="mt-4 flex flex-col gap-3 border-t border-[#ece9e0] pt-3.5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="mt-4 flex flex-col gap-3 border-t border-[#22312b] pt-3.5 lg:flex-row lg:items-end lg:justify-between">
             <div className="flex flex-col gap-1.5">
-              <div className="inline-flex w-fit rounded-lg border border-[#dcd8cc] bg-[#f4f2ec] p-0.5 text-xs">
+              <div className="inline-flex w-fit rounded-lg border border-[#2c4038] bg-[#0c1311] p-0.5 text-xs">
                 <button
                   type="button"
                   onClick={() => setHostMode('direct')}
                   className={`rounded-md px-3 py-1.5 font-medium transition-colors ${
                     hostMode === 'direct'
-                      ? 'bg-white font-semibold text-[#0f766e] shadow-xs'
-                      : 'text-[#5a6661] hover:text-[#16201c]'
+                      ? 'bg-[#10b981] font-bold text-[#05221a]'
+                      : 'text-[#8fa39a] hover:text-[#e8f0ec]'
                   }`}
                 >
                   当前站点直链（免建库）
@@ -275,14 +276,14 @@ export function ShortcutSiteView({
                   onClick={() => setHostMode('github')}
                   className={`rounded-md px-3 py-1.5 font-medium transition-colors ${
                     hostMode === 'github'
-                      ? 'bg-white font-semibold text-[#0f766e] shadow-xs'
-                      : 'text-[#5a6661] hover:text-[#16201c]'
+                      ? 'bg-[#10b981] font-bold text-[#05221a]'
+                      : 'text-[#8fa39a] hover:text-[#e8f0ec]'
                   }`}
                 >
                   单一公开 GitHub 仓库
                 </button>
               </div>
-              <span className="text-[11px] text-[#697570]">
+              <span className="text-[11px] text-[#8fa39a]">
                 {hostMode === 'direct'
                   ? '本应用已内置 /netbox.sh 直链路由，脚本自包含且按命令行变量本地生成配置'
                   : '只建一个公开仓库放进 22 个文件，同时获得一键命令 + 你的专属快捷网页（无需私有库）'}
@@ -291,7 +292,7 @@ export function ShortcutSiteView({
 
             <div className="grid flex-1 grid-cols-1 gap-2.5 sm:grid-cols-[minmax(0,1fr)_120px_100px] lg:max-w-[680px]">
               <div>
-                <label htmlFor="sc-repo-url" className="mb-1 block text-[11px] font-medium text-[#5a6661]">
+                <label htmlFor="sc-repo-url" className="mb-1 block text-[11px] font-medium text-[#8fa39a]">
                   {hostMode === 'direct'
                     ? '当前站点直链地址（切换到右侧模式填你的 GitHub 仓库）'
                     : '你的 GitHub 仓库地址（公开库即可，脚本不含个人密钥）'}
@@ -302,15 +303,15 @@ export function ShortcutSiteView({
                   readOnly={hostMode === 'direct'}
                   value={hostMode === 'direct' ? `${currentOrigin}/netbox.sh` : config.repoUrl}
                   onChange={(e) => onChange('repoUrl', e.target.value)}
-                  className={`${inputCls} font-mono ${hostMode === 'direct' ? 'border-[#b7dad3] bg-[#eef7f5] text-[#0f5c55]' : ''}`}
+                  className={`${inputCls} font-mono ${hostMode === 'direct' ? 'border-[#10b981]/45 bg-[#132620] text-[#6ee7b7]' : ''}`}
                   placeholder="https://github.com/your-name/netboxkit"
                 />
                 {hostMode === 'github' && errors.repoUrl && (
-                  <p className="mt-0.5 text-[11px] text-rose-700">{errors.repoUrl}</p>
+                  <p className="mt-0.5 text-[11px] text-rose-400">{errors.repoUrl}</p>
                 )}
               </div>
               <div>
-                <label htmlFor="sc-repo-branch" className="mb-1 block text-[11px] font-medium text-[#5a6661]">
+                <label htmlFor="sc-repo-branch" className="mb-1 block text-[11px] font-medium text-[#8fa39a]">
                   分支 / Tag
                 </label>
                 <input
@@ -324,7 +325,7 @@ export function ShortcutSiteView({
                 />
               </div>
               <div>
-                <label htmlFor="sc-alias" className="mb-1 block text-[11px] font-medium text-[#5a6661]">
+                <label htmlFor="sc-alias" className="mb-1 block text-[11px] font-medium text-[#8fa39a]">
                   快捷命令名
                 </label>
                 <input
@@ -339,30 +340,30 @@ export function ShortcutSiteView({
           </div>
         </section>
 
-        {/* Main Split Studio: Left Config Canvas + Right Sticky Graphite Command Console */}
+        {/* Main Split Studio: Left Config Canvas + Right Sticky Obsidian Command Console */}
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_390px] xl:grid-cols-[minmax(0,1fr)_420px]">
           {/* Left Column */}
           <div className="flex min-w-0 flex-col gap-5">
             {/* Protocol Matrix Card */}
-            <section className="rounded-2xl border border-[#e2dfd6] bg-white p-4 shadow-[0_1px_3px_rgba(22,32,28,0.03)] sm:p-5">
+            <section className="rounded-2xl border border-[#22312b] bg-[#121a17] p-4 sm:p-5">
               <div className="mb-4 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <h2 className="text-sm font-bold text-[#121c19]">
+                  <h2 className="text-sm font-bold text-[#e8f0ec]">
                     代理协议矩阵
                   </h2>
-                  <p className="mt-0.5 text-[11.5px] text-[#697570]">
-                    勾选协议并指定端口，右侧 SSH 命令实时同步。
+                  <p className="mt-0.5 text-[11.5px] text-[#8fa39a]">
+                    默认全部未勾选，按需勾选并填端口（留空则自动随机端口）。
                   </p>
                 </div>
 
-                <div className="inline-flex w-fit rounded-lg border border-[#dcd8cc] bg-[#f4f2ec] p-0.5 text-[11.5px]">
+                <div className="inline-flex w-fit rounded-lg border border-[#2c4038] bg-[#0c1311] p-0.5 text-[11.5px]">
                   <button
                     type="button"
                     onClick={() => setProtoFilter('all')}
                     className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
                       protoFilter === 'all'
-                        ? 'bg-white font-semibold text-[#0f766e] shadow-xs'
-                        : 'text-[#5a6661] hover:text-[#16201c]'
+                        ? 'bg-[#10b981] font-bold text-[#05221a]'
+                        : 'text-[#8fa39a] hover:text-[#e8f0ec]'
                     }`}
                   >
                     全部 ({activeProtoCount}/15)
@@ -372,8 +373,8 @@ export function ShortcutSiteView({
                     onClick={() => setProtoFilter('xray')}
                     className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
                       protoFilter === 'xray'
-                        ? 'bg-white font-semibold text-[#0f766e] shadow-xs'
-                        : 'text-[#5a6661] hover:text-[#16201c]'
+                        ? 'bg-[#10b981] font-bold text-[#05221a]'
+                        : 'text-[#8fa39a] hover:text-[#e8f0ec]'
                     }`}
                   >
                     Xray ({activeXrayCount}/6)
@@ -383,8 +384,8 @@ export function ShortcutSiteView({
                     onClick={() => setProtoFilter('singbox')}
                     className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
                       protoFilter === 'singbox'
-                        ? 'bg-white font-semibold text-[#0f766e] shadow-xs'
-                        : 'text-[#5a6661] hover:text-[#16201c]'
+                        ? 'bg-[#10b981] font-bold text-[#05221a]'
+                        : 'text-[#8fa39a] hover:text-[#e8f0ec]'
                     }`}
                   >
                     sing-box ({activeSingboxCount}/9)
@@ -406,24 +407,24 @@ export function ShortcutSiteView({
               </div>
 
               {errors.ports && (
-                <p className="mt-3 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                <p className="mt-3 rounded-lg border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-xs text-rose-300">
                   {errors.ports}
                 </p>
               )}
             </section>
 
             {/* Core Parameters & 15 WARP Outbound Combos */}
-            <section className="rounded-2xl border border-[#e2dfd6] bg-white p-4 shadow-[0_1px_3px_rgba(22,32,28,0.03)] sm:p-5">
+            <section className="rounded-2xl border border-[#22312b] bg-[#121a17] p-4 sm:p-5">
               <div className="mb-3.5">
-                <h2 className="text-sm font-bold text-[#121c19]">核心参数与 15 种 WARP 出站组合</h2>
-                <p className="mt-0.5 text-[11.5px] text-[#697570]">
-                  UUID 留空时会在 VPS 本地自动生成；无需提前把密钥写进仓库。
+                <h2 className="text-sm font-bold text-[#e8f0ec]">核心参数与 15 种 WARP 出站组合</h2>
+                <p className="mt-0.5 text-[11.5px] text-[#8fa39a]">
+                  所有参数默认留空；UUID 留空时会在 VPS 本地自动生成。
                 </p>
               </div>
 
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                 <div className="sm:col-span-2">
-                  <label htmlFor="sc-uuid" className="mb-1 flex items-center justify-between text-xs font-medium text-[#2f3b36]">
+                  <label htmlFor="sc-uuid" className="mb-1 flex items-center justify-between text-xs font-medium text-[#c7d6cf]">
                     <span>UUID 密码</span>
                     <span className={keyCls}>uuid</span>
                   </label>
@@ -441,7 +442,7 @@ export function ShortcutSiteView({
                       onClick={handleGenerateUuid}
                       title="随机生成 UUID"
                       aria-label="随机生成 UUID"
-                      className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#d8d4c8] bg-[#faf9f6] px-3 text-xs font-medium text-[#2f3b36] transition-colors hover:border-[#0f766e]/50 hover:bg-[#eef7f5] hover:text-[#0f766e]"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#2c4038] bg-[#0c1311] px-3 text-xs font-medium text-[#c7d6cf] transition-colors hover:border-[#10b981]/50 hover:bg-[#132620] hover:text-[#6ee7b7]"
                     >
                       <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
                       <span className="hidden sm:inline">随机</span>
@@ -450,7 +451,7 @@ export function ShortcutSiteView({
                 </div>
 
                 <div>
-                  <label htmlFor="sc-warp" className="mb-1 flex items-center justify-between text-xs font-medium text-[#2f3b36]">
+                  <label htmlFor="sc-warp" className="mb-1 flex items-center justify-between text-xs font-medium text-[#c7d6cf]">
                     <span>套 WARP-IP 出站</span>
                     <span className={keyCls}>warp</span>
                   </label>
@@ -469,7 +470,7 @@ export function ShortcutSiteView({
                 </div>
 
                 <div>
-                  <label htmlFor="sc-name" className="mb-1 flex items-center justify-between text-xs font-medium text-[#2f3b36]">
+                  <label htmlFor="sc-name" className="mb-1 flex items-center justify-between text-xs font-medium text-[#c7d6cf]">
                     <span>节点名称前缀</span>
                     <span className={keyCls}>name</span>
                   </label>
@@ -484,7 +485,7 @@ export function ShortcutSiteView({
                 </div>
 
                 <div>
-                  <label htmlFor="sc-reym" className="mb-1 flex items-center justify-between text-xs font-medium text-[#2f3b36]">
+                  <label htmlFor="sc-reym" className="mb-1 flex items-center justify-between text-xs font-medium text-[#c7d6cf]">
                     <span>Reality 伪装域名</span>
                     <span className={keyCls}>reym</span>
                   </label>
@@ -499,7 +500,7 @@ export function ShortcutSiteView({
                 </div>
 
                 <div>
-                  <label htmlFor="sc-hyjpt" className="mb-1 flex items-center justify-between text-xs font-medium text-[#2f3b36]">
+                  <label htmlFor="sc-hyjpt" className="mb-1 flex items-center justify-between text-xs font-medium text-[#c7d6cf]">
                     <span>Hysteria2 端口跳跃</span>
                     <span className={keyCls}>hyjpt</span>
                   </label>
@@ -511,11 +512,11 @@ export function ShortcutSiteView({
                     placeholder="例：24500:24550 25000"
                     className={`${inputCls} font-mono`}
                   />
-                  {errors.hyjpt && <p className="mt-0.5 text-[11px] text-rose-700">{errors.hyjpt}</p>}
+                  {errors.hyjpt && <p className="mt-0.5 text-[11px] text-rose-400">{errors.hyjpt}</p>}
                 </div>
 
                 <div>
-                  <label htmlFor="sc-cdnym" className="mb-1 flex items-center justify-between text-xs font-medium text-[#2f3b36]">
+                  <label htmlFor="sc-cdnym" className="mb-1 flex items-center justify-between text-xs font-medium text-[#c7d6cf]">
                     <span>CF 解析 IP 的域名</span>
                     <span className={keyCls}>cdnym</span>
                   </label>
@@ -530,7 +531,7 @@ export function ShortcutSiteView({
                 </div>
 
                 <div>
-                  <label htmlFor="sc-cfip" className="mb-1 flex items-center justify-between text-xs font-medium text-[#2f3b36]">
+                  <label htmlFor="sc-cfip" className="mb-1 flex items-center justify-between text-xs font-medium text-[#c7d6cf]">
                     <span>CDN 优选 IP/域名</span>
                     <span className={keyCls}>cfip</span>
                   </label>
@@ -545,7 +546,7 @@ export function ShortcutSiteView({
                 </div>
 
                 <div>
-                  <label htmlFor="sc-ippz" className="mb-1 flex items-center justify-between text-xs font-medium text-[#2f3b36]">
+                  <label htmlFor="sc-ippz" className="mb-1 flex items-center justify-between text-xs font-medium text-[#c7d6cf]">
                     <span>IPv4/IPv6 配置导出</span>
                     <span className={keyCls}>ippz</span>
                   </label>
@@ -562,7 +563,7 @@ export function ShortcutSiteView({
                 </div>
 
                 <div>
-                  <label htmlFor="sc-oap" className="mb-1 flex items-center justify-between text-xs font-medium text-[#2f3b36]">
+                  <label htmlFor="sc-oap" className="mb-1 flex items-center justify-between text-xs font-medium text-[#c7d6cf]">
                     <span>开放所有系统端口</span>
                     <span className={keyCls}>oap</span>
                   </label>
@@ -581,11 +582,11 @@ export function ShortcutSiteView({
 
             {/* Side-by-side Subscription & Argo Tunnel Pair */}
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-              <section className="rounded-2xl border border-[#e2dfd6] bg-white p-4 shadow-[0_1px_3px_rgba(22,32,28,0.03)] sm:p-5">
-                <h2 className="mb-3 text-sm font-bold text-[#121c19]">聚合订阅链接</h2>
+              <section className="rounded-2xl border border-[#22312b] bg-[#121a17] p-4 sm:p-5">
+                <h2 className="mb-3 text-sm font-bold text-[#e8f0ec]">聚合订阅链接</h2>
                 <div className="space-y-3">
                   <div>
-                    <label htmlFor="sc-sub" className="mb-1 flex items-center justify-between text-xs font-medium text-[#2f3b36]">
+                    <label htmlFor="sc-sub" className="mb-1 flex items-center justify-between text-xs font-medium text-[#c7d6cf]">
                       <span>启用订阅</span>
                       <span className={keyCls}>sub</span>
                     </label>
@@ -601,7 +602,7 @@ export function ShortcutSiteView({
                   </div>
 
                   <div>
-                    <label htmlFor="sc-subid" className="mb-1 flex items-center justify-between text-xs font-medium text-[#2f3b36]">
+                    <label htmlFor="sc-subid" className="mb-1 flex items-center justify-between text-xs font-medium text-[#c7d6cf]">
                       <span>订阅路径密码</span>
                       <span className={keyCls}>subid</span>
                     </label>
@@ -616,7 +617,7 @@ export function ShortcutSiteView({
                   </div>
 
                   <div>
-                    <label htmlFor="sc-subpt" className="mb-1 flex items-center justify-between text-xs font-medium text-[#2f3b36]">
+                    <label htmlFor="sc-subpt" className="mb-1 flex items-center justify-between text-xs font-medium text-[#c7d6cf]">
                       <span>订阅端口</span>
                       <span className={keyCls}>subpt</span>
                     </label>
@@ -625,23 +626,26 @@ export function ShortcutSiteView({
                       type="number"
                       min={1}
                       max={65535}
-                      value={config.subPort}
-                      onChange={(e) => onChange('subPort', Number(e.target.value) || 18080)}
-                      placeholder="18080"
+                      value={config.subPort > 0 ? config.subPort : ''}
+                      onChange={(e) => {
+                        const raw = e.target.value.trim();
+                        onChange('subPort', raw === '' ? 0 : Number(raw) || 0);
+                      }}
+                      placeholder="留空默认 18080"
                       className={`${inputCls} font-mono tabular-nums`}
                     />
                   </div>
                 </div>
               </section>
 
-              <section className="rounded-2xl border border-[#e2dfd6] bg-white p-4 shadow-[0_1px_3px_rgba(22,32,28,0.03)] sm:p-5">
+              <section className="rounded-2xl border border-[#22312b] bg-[#121a17] p-4 sm:p-5">
                 <div className="mb-3 flex items-center justify-between gap-2">
-                  <h2 className="text-sm font-bold text-[#121c19]">Argo 隧道 CDN</h2>
+                  <h2 className="text-sm font-bold text-[#e8f0ec]">Argo 隧道 CDN</h2>
                   <select
                     aria-label="Argo 传输协议模式"
                     value={config.argoProtocol}
                     onChange={(e) => onChange('argoProtocol', e.target.value as ArgoProtocol)}
-                    className="rounded-md border border-[#d8d4c8] bg-[#faf9f6] px-2 py-1 text-[11px] font-medium text-[#2f3b36] focus:border-[#0f766e] focus:outline-none"
+                    className="rounded-md border border-[#2c4038] bg-[#0c1311] px-2 py-1 text-[11px] font-medium text-[#c7d6cf] focus:border-[#10b981] focus:outline-none"
                   >
                     <option value="http2">TCP (agqc 默认)</option>
                     <option value="quic">QUIC 模式</option>
@@ -650,7 +654,7 @@ export function ShortcutSiteView({
 
                 <div className="space-y-3">
                   <div>
-                    <label htmlFor="sc-argo" className="mb-1 flex items-center justify-between text-xs font-medium text-[#2f3b36]">
+                    <label htmlFor="sc-argo" className="mb-1 flex items-center justify-between text-xs font-medium text-[#c7d6cf]">
                       <span>隧道模式</span>
                       <span className={keyCls}>argo</span>
                     </label>
@@ -667,7 +671,7 @@ export function ShortcutSiteView({
                   </div>
 
                   <div>
-                    <label htmlFor="sc-argo-target" className="mb-1 flex items-center justify-between text-xs font-medium text-[#2f3b36]">
+                    <label htmlFor="sc-argo-target" className="mb-1 flex items-center justify-between text-xs font-medium text-[#c7d6cf]">
                       <span>回源目标协议</span>
                       <span className={keyCls}>target</span>
                     </label>
@@ -684,7 +688,7 @@ export function ShortcutSiteView({
                   </div>
 
                   <div>
-                    <label htmlFor="sc-agn" className="mb-1 flex items-center justify-between text-xs font-medium text-[#2f3b36]">
+                    <label htmlFor="sc-agn" className="mb-1 flex items-center justify-between text-xs font-medium text-[#c7d6cf]">
                       <span>固定隧道域名</span>
                       <span className={keyCls}>agn</span>
                     </label>
@@ -699,7 +703,7 @@ export function ShortcutSiteView({
                   </div>
 
                   <div>
-                    <label htmlFor="sc-agk" className="mb-1 flex items-center justify-between text-xs font-medium text-[#2f3b36]">
+                    <label htmlFor="sc-agk" className="mb-1 flex items-center justify-between text-xs font-medium text-[#c7d6cf]">
                       <span>固定隧道 Token</span>
                       <span className={keyCls}>agk</span>
                     </label>
@@ -794,7 +798,7 @@ export function ShortcutSiteView({
                 <button
                   type="button"
                   onClick={() => handleCopyCommand()}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0f766e] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#14b8a6] hover:text-[#08221e]"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#10b981] px-3.5 py-2 text-xs font-bold text-[#05221a] transition-colors hover:bg-[#34d399]"
                 >
                   {copiedCmd ? (
                     <>

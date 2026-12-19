@@ -7,10 +7,10 @@ mkdir -p "${APP_HOME}"
 
 export vmpt="${vmpt:-8003}"
 export argo="${argo:-vmpt}"
-export argo_mode="${argo_mode:-fixed}"
+export argo_mode="${argo_mode:-temp}"
 export agqc="${agqc:-http2}"
-export sub="${sub:-yes}"
-export subid="${subid:-my-sub-token}"
+export sub="${sub:-no}"
+export subid="${subid:-sub}"
 export subpt="${subpt:-18080}"
 
 curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \

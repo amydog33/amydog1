@@ -1,17 +1,2 @@
-# Cloudflare Argo 固定隧道配置（Zero Trust Dashboard Token）
-# 目标入站: vmpt -> 127.0.0.1:8003 (path: /vmess-ws)
-protocol: http2
-no-autoupdate: true
-edge-ip-version: auto
-
-ingress:
-  - hostname: argo.example.com
-    service: http://127.0.0.1:8003
-    originRequest:
-      noTLSVerify: false
-      connectTimeout: 15s
-  - service: http_status:404
-
-# 使用 Token 启动时请通过环境变量传入，不要硬编码在仓库：
-#   export TUNNEL_TOKEN="<YOUR_CLOUDFLARE_TUNNEL_TOKEN>"
-#   cloudflared tunnel run --protocol http2
+# Cloudflare Argo 隧道当前处于关闭状态（argoMode = off）
+# 如需启用，请在快捷站或参数面板选择「临时隧道」或「固定隧道」。

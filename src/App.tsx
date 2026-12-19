@@ -159,7 +159,7 @@ export default function App() {
   const isShortcut = activeView === 'shortcut';
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f4f2ec] text-[#16201c]">
+    <div className="flex min-h-screen flex-col bg-[#0b110f] text-[#e8f0ec]">
       <TopBar
         activeView={activeView}
         onChangeView={setActiveView}

@@ -32,25 +32,26 @@ export function collectEnvAssignments(config: NetBoxKitConfig): string[] {
 
   for (const key of ALL_PROTOCOL_KEYS) {
     if (config[key].enabled) {
-      vars.push(`${key}="${config[key].port}"`);
+      const portStr = validatePort(config[key].port) ? String(config[key].port) : '';
+      vars.push(`${key}="${portStr}"`);
     }
   }
 
   if (config.uuid.trim()) vars.push(`uuid="${config.uuid.trim()}"`);
-  if (config.reym.trim() && config.reym.trim() !== 'www.microsoft.com') {
+  if (config.reym.trim()) {
     vars.push(`reym="${config.reym.trim()}"`);
   }
   if (config.hypt.enabled && config.hyjpt.trim()) {
     vars.push(`hyjpt="${config.hyjpt.trim()}"`);
   }
   if (config.cdnym.trim()) vars.push(`cdnym="${config.cdnym.trim()}"`);
-  if (config.cfip.trim() && config.cfip.trim() !== 'www.visa.com.sg') {
+  if (config.cfip.trim()) {
     vars.push(`cfip="${config.cfip.trim()}"`);
   }
   if (config.warpMode) vars.push(`warp="${config.warpMode}"`);
   if (config.ippz !== 'auto') vars.push(`ippz="${config.ippz}"`);
   if (config.openAllPorts) vars.push('oap="yes"');
-  if (config.nodeName.trim() && config.nodeName.trim() !== 'private-vps') {
+  if (config.nodeName.trim()) {
     vars.push(`name="${config.nodeName.trim()}"`);
   }
 

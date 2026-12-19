@@ -243,3 +243,42 @@ test('direct-origin mode serves self-contained netbox.sh with protocol-appropria
   assert.ok(sh.includes('build_local_configs_and_links'));
   assert.equal(sh.includes('fetch_private_configs_and_patch'), false);
 });
+
+test('DEFAULT_CONFIG starts completely blank and generated files use dark theme with hardened netbox.sh', () => {
+  assert.equal(DEFAULT_CONFIG.nodeName, '');
+  assert.equal(DEFAULT_CONFIG.reym, '');
+  assert.equal(DEFAULT_CONFIG.cfip, '');
+  assert.equal(DEFAULT_CONFIG.hyjpt, '');
+  assert.equal(DEFAULT_CONFIG.subEnabled, false);
+  assert.equal(DEFAULT_CONFIG.subId, '');
+  assert.equal(DEFAULT_CONFIG.subPort, 0);
+  assert.equal(DEFAULT_CONFIG.argoMode, 'off');
+  assert.equal(DEFAULT_CONFIG.argoDomain, '');
+  assert.equal(DEFAULT_CONFIG.warpMode, '');
+  assert.equal(DEFAULT_CONFIG.vlpt.enabled, false);
+  assert.equal(DEFAULT_CONFIG.vlpt.port, 0);
+
+  const bareCmd = buildOneClickCommand(DEFAULT_CONFIG);
+  assert.equal(
+    bareCmd,
+    "bash <(curl -fsSL --proto '=https' --tlsv1.2 https://raw.githubusercontent.com/amydog33/amydog1/main/netbox.sh)",
+  );
+
+  const files = generateAllFiles(DEFAULT_CONFIG);
+  const html = files.find((f) => f.path === 'index.html')!.content;
+  assert.ok(html.includes('color-scheme: dark;'));
+  assert.ok(html.includes('--bg: #0b110f;'));
+  assert.equal(/\bchecked\s*\/>/.test(html.replace(/name="tool"[^>]*>/g, '')), false);
+
+  const sh = files.find((f) => f.path === 'netbox.sh')!.content;
+  assert.equal(sh.includes('vlpt:-443'), false);
+  assert.equal(sh.includes('argo.example.com'), false);
+  assert.equal(sh.includes('my-sub-token'), false);
+  assert.equal(sh.includes('warp:-s'), false);
+  assert.ok(sh.includes('resolve_all_ports'));
+  assert.ok(sh.includes('pick_free_port'));
+  assert.ok(sh.includes("local IFS=' '"));
+  assert.ok(sh.includes('command -v python3'));
+  assert.ok(sh.includes('未传入固定隧道 Token (agk)'));
+});
+

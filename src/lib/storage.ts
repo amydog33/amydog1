@@ -1,7 +1,7 @@
 import { ALL_PROTOCOL_KEYS, DEFAULT_CONFIG, type NetBoxKitConfig, type SavedProfile } from '../types/netboxkit';
 
 const STORAGE_KEY_PROFILES = 'netboxkit_studio_profiles_v2';
-const STORAGE_KEY_DRAFT = 'netboxkit_studio_draft_v2';
+const STORAGE_KEY_DRAFT = 'netboxkit_studio_draft_v3';
 
 function isRecord(val: unknown): val is Record<string, unknown> {
   return typeof val === 'object' && val !== null && !Array.isArray(val);
