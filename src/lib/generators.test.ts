@@ -278,10 +278,11 @@ test('DEFAULT_CONFIG starts completely blank and generated files use dark theme 
   assert.ok(sh.includes('resolve_all_ports'));
   assert.ok(sh.includes('pick_free_port'));
   assert.ok(sh.includes("local IFS=' '"));
-  assert.ok(sh.includes('command -v python3'));
+  assert.ok(sh.includes('X_IN_COUNT'));
   assert.ok(sh.includes('未传入固定隧道 Token (agk)'));
   assert.ok(sh.includes('基础依赖已就绪，跳过系统软件源更新'));
   assert.ok(sh.includes('Acquire::Languages=none'));
   assert.ok(sh.includes('extract_xray_zip'));
+  assert.equal(sh.includes('PYEOF'), false);
 });
 
