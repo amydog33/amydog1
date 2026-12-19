@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Trash2, X } from 'lucide-react';
-import type { SavedProfile } from '../types/warp';
+import type { SavedProfile } from '../types/argosbx';
 
 interface ProfileManagerModalProps {
   isOpen: boolean;
@@ -44,7 +44,7 @@ export function ProfileManagerModal({
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) {
-      setError('请输入方案名称，例如“美西 VPS 双栈”。');
+      setError('请输入方案名称，例如“美西 Argo 固定隧道”。');
       return;
     }
     onSaveProfile(trimmed);
@@ -91,7 +91,7 @@ export function ProfileManagerModal({
                 setName(e.target.value);
                 if (error) setError('');
               }}
-              placeholder="例如：东京 VPS WireProxy"
+              placeholder="例如：东京 Reality + Hy2"
               className="flex-1 rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-900 focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-700/15"
             />
             <button
@@ -118,7 +118,7 @@ export function ProfileManagerModal({
                       {profile.name}
                     </div>
                     <div className="truncate font-mono text-[11px] text-slate-500">
-                      {profile.config.backendMode} · {profile.config.commandAlias} ·{' '}
+                      argo:{profile.config.argoMode} · {profile.config.commandAlias} ·{' '}
                       {new Date(profile.updatedAt).toLocaleDateString('zh-CN')}
                     </div>
                   </div>

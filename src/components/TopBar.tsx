@@ -1,5 +1,5 @@
 import { Download } from 'lucide-react';
-import type { AppView } from '../types/warp';
+import type { AppView } from '../types/argosbx';
 
 interface TopBarProps {
   activeView: AppView;
@@ -31,7 +31,7 @@ export function TopBar({
           }}
           className="text-base font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
         >
-          私域 WARP 工厂
+          私域 ArgoSBX
         </a>
 
         <nav aria-label="主导航" className="hidden items-center gap-6 md:flex">
@@ -62,7 +62,7 @@ export function TopBar({
           <button
             type="button"
             onClick={onDownloadZip}
-            title={hasValidationErrors ? '存在参数校验提示，仍可下载并手动修正' : '打包下载全部 9 个文件'}
+            title={hasValidationErrors ? '存在参数校验提示，仍可下载并手动修正' : '打包下载全部 13 个文件'}
             className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-800 whitespace-nowrap shrink-0 sm:gap-2 sm:px-4"
           >
             <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

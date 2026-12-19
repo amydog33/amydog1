@@ -18,10 +18,10 @@ import { buildZipArchive } from './lib/zipBuilder';
 import {
   DEFAULT_CONFIG,
   type AppView,
+  type ArgoSbxConfig,
   type GeneratedFile,
   type SavedProfile,
-  type WarpConfig,
-} from './types/warp';
+} from './types/argosbx';
 
 function triggerDownload(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -35,9 +35,9 @@ function triggerDownload(blob: Blob, filename: string) {
 }
 
 export default function App() {
-  const [config, setConfig] = useState<WarpConfig>(() => loadDraftConfig());
+  const [config, setConfig] = useState<ArgoSbxConfig>(() => loadDraftConfig());
   const [activeView, setActiveView] = useState<AppView>('workbench');
-  const [selectedPath, setSelectedPath] = useState<string>('warp.sh');
+  const [selectedPath, setSelectedPath] = useState<string>('argosbx.sh');
   const [savedProfiles, setSavedProfiles] = useState<SavedProfile[]>(() => loadSavedProfiles());
   const [profilesOpen, setProfilesOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -61,7 +61,7 @@ export default function App() {
   const auditWarnCount = auditItems.filter((i) => i.status === 'warn').length;
 
   const handleFieldChange = useCallback(
-    <K extends keyof WarpConfig>(key: K, value: WarpConfig[K]) => {
+    <K extends keyof ArgoSbxConfig>(key: K, value: ArgoSbxConfig[K]) => {
       setConfig((prev) => ({ ...prev, [key]: value }));
     },
     [],
@@ -69,7 +69,7 @@ export default function App() {
 
   const handleReset = useCallback(() => {
     setConfig(DEFAULT_CONFIG);
-    showToast('已恢复默认安全参数');
+    showToast('已恢复默认 ArgoSBX 安全参数');
   }, [showToast]);
 
   const handleDownloadFile = useCallback(
@@ -89,8 +89,8 @@ export default function App() {
       archive.byteOffset + archive.byteLength,
     ) as ArrayBuffer;
     const blob = new Blob([buffer], { type: 'application/zip' });
-    triggerDownload(blob, 'private-warp-kit.zip');
-    showToast(`已打包下载 private-warp-kit.zip（${files.length} 个文件）`);
+    triggerDownload(blob, 'private-argosbx-kit.zip');
+    showToast(`已打包下载 private-argosbx-kit.zip（${files.length} 个文件）`);
   }, [files, showToast]);
 
   const handleCopyFile = useCallback(async (file: GeneratedFile): Promise<boolean> => {

@@ -1,4 +1,4 @@
-import type { WarpConfig } from '../types/warp';
+import type { ArgoSbxConfig } from '../types/argosbx';
 
 const K = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -19,10 +19,6 @@ export function utf8ToBytes(str: string): Uint8Array {
   return new TextEncoder().encode(str);
 }
 
-/**
- * Pure TypeScript synchronous SHA-256 (FIPS 180-4).
- * Works identically in browser and Node.js test environments.
- */
 export function sha256Hex(input: string | Uint8Array): string {
   const bytes = typeof input === 'string' ? utf8ToBytes(input) : input;
   const bitLen = bytes.length * 8;
@@ -47,7 +43,6 @@ export function sha256Hex(input: string | Uint8Array): string {
   let h7 = 0x5be0cd19;
 
   const w = new Uint32Array(64);
-
   for (let offset = 0; offset < paddedLen; offset += 64) {
     for (let i = 0; i < 16; i++) {
       w[i] = view.getUint32(offset + i * 4, false);
@@ -58,15 +53,7 @@ export function sha256Hex(input: string | Uint8Array): string {
       w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
     }
 
-    let a = h0;
-    let b = h1;
-    let c = h2;
-    let d = h3;
-    let e = h4;
-    let f = h5;
-    let g = h6;
-    let h = h7;
-
+    let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
     for (let i = 0; i < 64; i++) {
       const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
       const ch = (e & f) ^ (~e & g);
@@ -74,25 +61,11 @@ export function sha256Hex(input: string | Uint8Array): string {
       const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
       const maj = (a & b) ^ (a & c) ^ (b & c);
       const temp2 = (S0 + maj) >>> 0;
-
-      h = g;
-      g = f;
-      f = e;
-      e = (d + temp1) >>> 0;
-      d = c;
-      c = b;
-      b = a;
-      a = (temp1 + temp2) >>> 0;
+      h = g; g = f; f = e; e = (d + temp1) >>> 0;
+      d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
     }
-
-    h0 = (h0 + a) >>> 0;
-    h1 = (h1 + b) >>> 0;
-    h2 = (h2 + c) >>> 0;
-    h3 = (h3 + d) >>> 0;
-    h4 = (h4 + e) >>> 0;
-    h5 = (h5 + f) >>> 0;
-    h6 = (h6 + g) >>> 0;
-    h7 = (h7 + h) >>> 0;
+    h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
+    h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0; h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
   }
 
   return [h0, h1, h2, h3, h4, h5, h6, h7]
@@ -100,46 +73,33 @@ export function sha256Hex(input: string | Uint8Array): string {
     .join('');
 }
 
-export type ReservedResult =
-  | { ok: true; bytes: [number, number, number]; isEmpty: boolean }
-  | { ok: false; error: string };
-
 const BASE64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
 function decodeBase64Strict(input: string): Uint8Array | null {
   const cleaned = input.trim();
-  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(cleaned) || cleaned.length % 4 !== 0) {
-    return null;
-  }
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(cleaned) || cleaned.length % 4 !== 0) return null;
   const output: number[] = [];
   for (let i = 0; i < cleaned.length; i += 4) {
     const c0 = BASE64_CHARS.indexOf(cleaned[i]);
     const c1 = BASE64_CHARS.indexOf(cleaned[i + 1]);
     const c2 = cleaned[i + 2] === '=' ? -1 : BASE64_CHARS.indexOf(cleaned[i + 2]);
     const c3 = cleaned[i + 3] === '=' ? -1 : BASE64_CHARS.indexOf(cleaned[i + 3]);
-
     if (c0 === -1 || c1 === -1) return null;
     if (cleaned[i + 2] !== '=' && c2 === -1) return null;
     if (cleaned[i + 3] !== '=' && c3 === -1) return null;
-
     output.push((c0 << 2) | (c1 >> 4));
-    if (c2 !== -1) {
-      output.push(((c1 & 0x0f) << 4) | (c2 >> 2));
-    }
-    if (c3 !== -1) {
-      output.push(((c2 & 0x03) << 6) | c3);
-    }
+    if (c2 !== -1) output.push(((c1 & 0x0f) << 4) | (c2 >> 2));
+    if (c3 !== -1) output.push(((c2 & 0x03) << 6) | c3);
   }
   return new Uint8Array(output);
 }
 
-function encodeBase64(bytes: Uint8Array): string {
+export function encodeBase64(bytes: Uint8Array): string {
   let result = '';
   for (let i = 0; i < bytes.length; i += 3) {
     const b0 = bytes[i];
     const b1 = i + 1 < bytes.length ? bytes[i + 1] : 0;
     const b2 = i + 2 < bytes.length ? bytes[i + 2] : 0;
-
     result += BASE64_CHARS[b0 >> 2];
     result += BASE64_CHARS[((b0 & 0x03) << 4) | (b1 >> 4)];
     result += i + 1 < bytes.length ? BASE64_CHARS[((b1 & 0x0f) << 2) | (b2 >> 6)] : '=';
@@ -148,19 +108,22 @@ function encodeBase64(bytes: Uint8Array): string {
   return result;
 }
 
-/**
- * Convert Cloudflare WARP Base64 client_id (3 bytes) to WireGuard reserved [r0, r1, r2].
- */
+export function encodeBase64Utf8(text: string): string {
+  return encodeBase64(utf8ToBytes(text));
+}
+
+export type ReservedResult =
+  | { ok: true; bytes: [number, number, number]; isEmpty: boolean }
+  | { ok: false; error: string };
+
 export function clientIdToReserved(clientId: string): ReservedResult {
   const trimmed = clientId.trim();
-  if (!trimmed) {
-    return { ok: true, bytes: [0, 0, 0], isEmpty: true };
-  }
+  if (!trimmed) return { ok: true, bytes: [0, 0, 0], isEmpty: true };
   const bytes = decodeBase64Strict(trimmed);
   if (!bytes || bytes.length !== 3) {
     return {
       ok: false,
-      error: 'client_id 必须是解码后恰好 3 字节的标准 Base64 字符串（例如 AQID 或 bmXO）。',
+      error: 'client_id 必须是解码后恰好 3 字节的 Base64（例如 AQID）。',
     };
   }
   return { ok: true, bytes: [bytes[0], bytes[1], bytes[2]], isEmpty: false };
@@ -177,17 +140,17 @@ export function validateWireGuardKey(key: string): {
 } {
   const trimmed = key.trim();
   if (!trimmed) {
-    return { ok: true, isPlaceholder: true, message: '留空时输出安全占位符 <YOUR_PRIVATE_KEY>' };
+    return { ok: true, isPlaceholder: true, message: '留空输出占位符 <YOUR_WARP_PRIVATE_KEY>' };
   }
   const decoded = decodeBase64Strict(trimmed);
   if (!decoded || decoded.length !== 32 || trimmed.length !== 44) {
     return {
       ok: false,
       isPlaceholder: false,
-      message: 'WireGuard 密钥必须是 44 位 Base64（解码后 32 字节）。',
+      message: 'WireGuard 密钥必须是 44 位 Base64（32 字节）。',
     };
   }
-  return { ok: true, isPlaceholder: false, message: '格式有效（32 字节 Curve25519 密钥）' };
+  return { ok: true, isPlaceholder: false, message: '格式有效（32 字节）' };
 }
 
 export function normalizeRepoRawBase(repoUrl: string, branch: string): string {
@@ -207,14 +170,57 @@ export function normalizeRepoRawBase(repoUrl: string, branch: string): string {
         return `https://gitlab.com/${parts.join('/')}/-/raw/${safeBranch}`;
       }
     }
-    // Generic Gitea / Forgejo / self-hosted raw URL convention
     return `${cleaned}/raw/branch/${safeBranch}`;
   } catch {
     return `${cleaned}/${safeBranch}`;
   }
 }
 
-export function validateConfig(config: WarpConfig): Record<string, string> {
+export function validatePort(port: number): boolean {
+  return Number.isInteger(port) && port >= 1 && port <= 65535;
+}
+
+export function validateUuid(uuid: string): boolean {
+  if (!uuid.trim()) return true;
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(uuid.trim());
+}
+
+export function validateShortId(sid: string): boolean {
+  if (!sid.trim()) return true;
+  return /^[0-9a-fA-F]{2,16}$/.test(sid.trim()) && sid.trim().length % 2 === 0;
+}
+
+export function validatePortRange(range: string): boolean {
+  const trimmed = range.trim();
+  if (!trimmed) return true;
+  const match = trimmed.match(/^(\d{1,5})-(\d{1,5})$/);
+  if (!match) return false;
+  const a = Number(match[1]);
+  const b = Number(match[2]);
+  return validatePort(a) && validatePort(b) && a < b;
+}
+
+export function findDuplicatePorts(config: ArgoSbxConfig): number[] {
+  const active: number[] = [];
+  const keys = ['vlpt', 'xhpt', 'vxpt', 'vwpt', 'vmpt', 'hypt', 'tupt', 'anpt', 'sspt', 'sopt'] as const;
+  for (const k of keys) {
+    if (config[k].enabled && validatePort(config[k].port)) {
+      active.push(config[k].port);
+    }
+  }
+  if (config.subEnabled && validatePort(config.subPort)) {
+    active.push(config.subPort);
+  }
+  const seen = new Set<number>();
+  const dupes = new Set<number>();
+  for (const p of active) {
+    if (seen.has(p)) dupes.add(p);
+    seen.add(p);
+  }
+  return Array.from(dupes);
+}
+
+export function validateConfig(config: ArgoSbxConfig): Record<string, string> {
   const errors: Record<string, string> = {};
 
   if (!config.repoUrl.trim()) {
@@ -230,69 +236,76 @@ export function validateConfig(config: WarpConfig): Record<string, string> {
     }
   }
 
-  if (!/^[a-zA-Z][a-zA-Z0-9_-]{1,20}$/.test(config.commandAlias.trim())) {
-    errors.commandAlias = '命令别名需以字母开头，仅含字母/数字/下划线/短横线（2–21 位）。';
-  }
-
-  if (!/^[a-zA-Z0-9_-]{2,15}$/.test(config.interfaceName.trim())) {
-    errors.interfaceName = '网卡名称仅限字母、数字、下划线、短横线（2–15 位）。';
-  }
-
-  if (!Number.isInteger(config.mtu) || config.mtu < 1200 || config.mtu > 1500) {
-    errors.mtu = 'MTU 必须在 1200–1500 之间（WARP 推荐 1280）。';
-  }
-
-  if (!Number.isInteger(config.keepalive) || config.keepalive < 0 || config.keepalive > 300) {
-    errors.keepalive = 'Keepalive 建议在 0–300 秒之间（通常为 25）。';
-  }
-
-  if (!Number.isInteger(config.socksPort) || config.socksPort < 1 || config.socksPort > 65535) {
-    errors.socksPort = 'SOCKS5 端口必须在 1–65535 之间。';
-  }
-
-  if (config.enableHttpProxy) {
-    if (!Number.isInteger(config.httpPort) || config.httpPort < 1 || config.httpPort > 65535) {
-      errors.httpPort = 'HTTP 代理端口必须在 1–65535 之间。';
-    } else if (config.httpPort === config.socksPort) {
-      errors.httpPort = 'HTTP 代理端口不能与 SOCKS5 端口相同。';
-    }
-  }
-
-  if (!config.endpoint.trim() || !/^(\[[0-9a-fA-F:]+\]|[a-zA-Z0-9.-]+):[0-9]{1,5}$/.test(config.endpoint.trim())) {
-    errors.endpoint = 'Endpoint 格式需为 host:port 或 [ipv6]:port（如 engage.cloudflareclient.com:2408）。';
-  } else {
-    const portStr = config.endpoint.trim().slice(config.endpoint.trim().lastIndexOf(':') + 1);
-    const portNum = Number(portStr);
-    if (!Number.isInteger(portNum) || portNum < 1 || portNum > 65535) {
-      errors.endpoint = 'Endpoint 端口号必须在 1–65535 之间。';
-    }
-  }
-
-  const keyCheck = validateWireGuardKey(config.privateKey);
-  if (!keyCheck.ok) {
-    errors.privateKey = keyCheck.message;
-  }
-
-  const peerCheck = validateWireGuardKey(config.peerPublicKey);
-  if (!config.peerPublicKey.trim() || !peerCheck.ok) {
-    errors.peerPublicKey = '请填写有效的 44 位 Base64 对端公钥。';
-  }
-
-  const reservedCheck = clientIdToReserved(config.clientId);
-  if (!reservedCheck.ok) {
-    errors.clientId = reservedCheck.error;
-  }
-
-  if (!/^v?\d+\.\d+\.\d+(-[a-zA-Z0-9.]+)?$/.test(config.wgcfVersion.trim())) {
-    errors.wgcfVersion = 'wgcf 版本号需为固定语义版本（如 v2.2.32），禁止使用 latest。';
-  }
-
-  if (!/^v?\d+\.\d+\.\d+(-[a-zA-Z0-9.]+)?$/.test(config.wireproxyVersion.trim())) {
-    errors.wireproxyVersion = 'wireproxy 版本号需为固定语义版本（如 v1.1.3），禁止使用 latest。';
-  }
-
   if (!config.repoBranch.trim() || /\s/.test(config.repoBranch.trim())) {
-    errors.repoBranch = '分支/Tag/Commit 标识不能为空或包含空格。';
+    errors.repoBranch = '分支/Tag/Commit 不能为空或含空格。';
+  }
+
+  if (!/^[a-zA-Z][a-zA-Z0-9_-]{1,20}$/.test(config.commandAlias.trim())) {
+    errors.commandAlias = '命令别名需以字母开头（2–21 位字母/数字/_/-）。';
+  }
+
+  if (!validateUuid(config.uuid)) {
+    errors.uuid = 'UUID 格式无效，请填写标准 36 位 UUID 或留空。';
+  }
+
+  if (!validateShortId(config.shortId)) {
+    errors.shortId = 'shortId 需为偶数位十六进制字符（2–16 位，如 a1b2c3d4）。';
+  }
+
+  if (!config.reym.trim() || !/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(config.reym.trim())) {
+    errors.reym = '请输入有效的 Reality 目标域名（例如 www.microsoft.com）。';
+  }
+
+  if (config.hypt.enabled && !validatePortRange(config.hyjpt)) {
+    errors.hyjpt = '跳跃端口格式需为 起始-结束（如 24500-24550）。';
+  }
+
+  const versionRegex = /^v?\d+\.\d+\.\d+(-[a-zA-Z0-9.]+)?$/;
+  if (!versionRegex.test(config.xrayVersion.trim())) {
+    errors.xrayVersion = 'Xray 版本需为固定版本号（如 v26.10.31），禁止 latest。';
+  }
+  if (!versionRegex.test(config.singboxVersion.trim())) {
+    errors.singboxVersion = 'sing-box 版本需为固定版本号（如 v1.13.0），禁止 latest。';
+  }
+  if (!/^\d{4}\.\d+\.\d+$/.test(config.cloudflaredVersion.trim())) {
+    errors.cloudflaredVersion = 'cloudflared 版本需为固定年份标签（如 2026.9.3）。';
+  }
+  if (!versionRegex.test(config.wgcfVersion.trim())) {
+    errors.wgcfVersion = 'wgcf 版本需为固定版本号（如 v2.2.32）。';
+  }
+
+  const dupes = findDuplicatePorts(config);
+  if (dupes.length > 0) {
+    errors.ports = `存在重复监听端口：${dupes.join(', ')}，请调整避免冲突。`;
+  }
+
+  const keys = ['vlpt', 'xhpt', 'vxpt', 'vwpt', 'vmpt', 'hypt', 'tupt', 'anpt', 'sspt', 'sopt'] as const;
+  for (const k of keys) {
+    if (config[k].enabled && !validatePort(config[k].port)) {
+      errors[k] = `${k} 端口必须在 1–65535 之间。`;
+    }
+  }
+
+  if (config.subEnabled && !validatePort(config.subPort)) {
+    errors.subPort = '订阅服务端口必须在 1–65535 之间。';
+  }
+
+  if (config.argoMode === 'fixed' && !config.argoDomain.trim()) {
+    errors.argoDomain = '固定 Argo 隧道需要填写绑定的 Cloudflare 域名（agn）。';
+  }
+
+  if (!Number.isInteger(config.warpMtu) || config.warpMtu < 1200 || config.warpMtu > 1500) {
+    errors.warpMtu = 'MTU 必须在 1200–1500 之间（推荐 1280）。';
+  }
+
+  const reservedCheck = clientIdToReserved(config.warpClientId);
+  if (!reservedCheck.ok) {
+    errors.warpClientId = reservedCheck.error;
+  }
+
+  const keyCheck = validateWireGuardKey(config.warpPrivateKey);
+  if (!keyCheck.ok) {
+    errors.warpPrivateKey = keyCheck.message;
   }
 
   return errors;

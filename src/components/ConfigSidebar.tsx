@@ -1,25 +1,27 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronRight, FolderHeart, RotateCcw } from 'lucide-react';
+import { ChevronDown, ChevronRight, Dices, FolderHeart, RotateCcw } from 'lucide-react';
 import {
-  type BackendMode,
-  type RoutingMode,
+  PROTOCOL_CATALOG,
+  type ArgoMode,
+  type ArgoProtocol,
+  type ArgoSbxConfig,
+  type ArgoTarget,
   type SavedProfile,
-  type SingboxSchema,
   type StackPriority,
-  type WarpConfig,
-} from '../types/warp';
+  type WarpRoutingMode,
+} from '../types/argosbx';
 import { clientIdToReserved, validateWireGuardKey } from '../lib/crypto';
 
 interface ConfigSidebarProps {
-  config: WarpConfig;
+  config: ArgoSbxConfig;
   errors: Record<string, string>;
-  onChange: <K extends keyof WarpConfig>(key: K, value: WarpConfig[K]) => void;
+  onChange: <K extends keyof ArgoSbxConfig>(key: K, value: ArgoSbxConfig[K]) => void;
   onReset: () => void;
   savedProfiles: SavedProfile[];
   onOpenProfiles: () => void;
 }
 
-type SectionId = 'repo' | 'network' | 'keys' | 'clients';
+type SectionId = 'repo' | 'protocols' | 'identity' | 'argo' | 'warp';
 
 export function ConfigSidebar({
   config,
@@ -31,30 +33,38 @@ export function ConfigSidebar({
 }: ConfigSidebarProps) {
   const [openSections, setOpenSections] = useState<Record<SectionId, boolean>>({
     repo: true,
-    network: true,
-    keys: true,
-    clients: false,
+    protocols: true,
+    identity: false,
+    argo: true,
+    warp: false,
   });
 
   const toggle = (id: SectionId) => {
     setOpenSections((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  const reservedResult = clientIdToReserved(config.clientId);
-  const keyStatus = validateWireGuardKey(config.privateKey);
+  const handleGenerateUuid = () => {
+    if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+      onChange('uuid', crypto.randomUUID());
+    }
+  };
+
+  const reservedResult = clientIdToReserved(config.warpClientId);
+  const keyStatus = validateWireGuardKey(config.warpPrivateKey);
+  const enabledCount = PROTOCOL_CATALOG.filter((p) => config[p.key].enabled).length;
 
   const inputBase =
-    'w-full rounded-md border bg-white px-3 py-1.5 text-sm text-slate-900 transition-colors placeholder:text-slate-400 focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-700/15';
+    'w-full rounded-md border bg-white px-2.5 py-1.5 text-xs text-slate-900 transition-colors placeholder:text-slate-400 focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-700/15';
 
   return (
     <aside
       aria-label="参数配置面板"
-      className="light-scroll flex w-full flex-col border-b border-slate-200 bg-white lg:h-[calc(100vh-3.5rem)] lg:w-[340px] lg:shrink-0 lg:overflow-y-auto lg:border-b-0 lg:border-r xl:w-[360px]"
+      className="light-scroll flex w-full flex-col border-b border-slate-200 bg-white lg:h-[calc(100vh-3.5rem)] lg:w-[348px] lg:shrink-0 lg:overflow-y-auto lg:border-b-0 lg:border-r xl:w-[372px]"
     >
       <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
         <div className="min-w-0">
-          <h2 className="text-sm font-semibold text-slate-900">私域生成参数</h2>
-          <p className="text-xs text-slate-500">所有修改实时同步至右侧文件</p>
+          <h2 className="text-sm font-semibold text-slate-900">ArgoSBX 私域参数</h2>
+          <p className="text-xs text-slate-500">已启用 {enabledCount} 个协议 · 实时生成 13 个文件</p>
         </div>
         <div className="flex items-center gap-1 shrink-0">
           <button
@@ -77,23 +87,19 @@ export function ConfigSidebar({
         </div>
       </div>
 
-      {/* Section 1: 私有仓库与版本 */}
+      {/* 1. 私有仓库与版本锁定 */}
       <div className="border-b border-slate-200">
         <button
           type="button"
           onClick={() => toggle('repo')}
           aria-expanded={openSections.repo}
-          className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-semibold text-slate-800 hover:bg-slate-50"
+          className="flex w-full items-center justify-between px-4 py-2.5 text-left text-xs font-semibold text-slate-800 hover:bg-slate-50"
         >
-          <span>1. 私有仓库与版本锁定</span>
-          {openSections.repo ? (
-            <ChevronDown className="h-4 w-4 text-slate-400" aria-hidden="true" />
-          ) : (
-            <ChevronRight className="h-4 w-4 text-slate-400" aria-hidden="true" />
-          )}
+          <span>1. 私有仓库与四核版本锁定</span>
+          {openSections.repo ? <ChevronDown className="h-4 w-4 text-slate-400" /> : <ChevronRight className="h-4 w-4 text-slate-400" />}
         </button>
         {openSections.repo && (
-          <div className="space-y-3 px-4 pb-4">
+          <div className="space-y-2.5 px-4 pb-4">
             <div>
               <label htmlFor="cfg-repo-url" className="mb-1 block text-xs font-medium text-slate-700">
                 你的私有/自控仓库地址
@@ -103,403 +109,523 @@ export function ConfigSidebar({
                 type="url"
                 value={config.repoUrl}
                 onChange={(e) => onChange('repoUrl', e.target.value)}
-                placeholder="https://github.com/your-name/private-warp"
-                className={`${inputBase} font-mono text-xs ${errors.repoUrl ? 'border-red-500' : 'border-slate-300'}`}
+                className={`${inputBase} font-mono ${errors.repoUrl ? 'border-red-500' : 'border-slate-300'}`}
               />
               {errors.repoUrl && <p className="mt-1 text-xs text-red-600">{errors.repoUrl}</p>}
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2.5">
               <div>
                 <label htmlFor="cfg-branch" className="mb-1 block text-xs font-medium text-slate-700">
-                  分支 / Tag / Commit
+                  分支 / Tag / SHA
                 </label>
                 <input
                   id="cfg-branch"
                   type="text"
                   value={config.repoBranch}
                   onChange={(e) => onChange('repoBranch', e.target.value)}
-                  placeholder="main"
-                  className={`${inputBase} font-mono text-xs ${errors.repoBranch ? 'border-red-500' : 'border-slate-300'}`}
+                  className={`${inputBase} font-mono ${errors.repoBranch ? 'border-red-500' : 'border-slate-300'}`}
                 />
-                {errors.repoBranch && <p className="mt-1 text-xs text-red-600">{errors.repoBranch}</p>}
               </div>
-
               <div>
                 <label htmlFor="cfg-alias" className="mb-1 block text-xs font-medium text-slate-700">
-                  终端快捷命令
+                  快捷命令别名
                 </label>
                 <input
                   id="cfg-alias"
                   type="text"
                   value={config.commandAlias}
                   onChange={(e) => onChange('commandAlias', e.target.value)}
-                  placeholder="pwarp"
-                  className={`${inputBase} font-mono text-xs ${errors.commandAlias ? 'border-red-500' : 'border-slate-300'}`}
+                  className={`${inputBase} font-mono ${errors.commandAlias ? 'border-red-500' : 'border-slate-300'}`}
                 />
-                {errors.commandAlias && <p className="mt-1 text-xs text-red-600">{errors.commandAlias}</p>}
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label htmlFor="cfg-wgcf-ver" className="mb-1 block text-xs font-medium text-slate-700">
-                  wgcf 锁定版本
+                <label htmlFor="cfg-xray-ver" className="mb-1 block text-[11px] font-medium text-slate-600">
+                  Xray-core
+                </label>
+                <input
+                  id="cfg-xray-ver"
+                  type="text"
+                  value={config.xrayVersion}
+                  onChange={(e) => onChange('xrayVersion', e.target.value)}
+                  className={`${inputBase} font-mono tabular-nums ${errors.xrayVersion ? 'border-red-500' : 'border-slate-300'}`}
+                />
+              </div>
+              <div>
+                <label htmlFor="cfg-sb-ver" className="mb-1 block text-[11px] font-medium text-slate-600">
+                  sing-box
+                </label>
+                <input
+                  id="cfg-sb-ver"
+                  type="text"
+                  value={config.singboxVersion}
+                  onChange={(e) => onChange('singboxVersion', e.target.value)}
+                  className={`${inputBase} font-mono tabular-nums ${errors.singboxVersion ? 'border-red-500' : 'border-slate-300'}`}
+                />
+              </div>
+              <div>
+                <label htmlFor="cfg-cf-ver" className="mb-1 block text-[11px] font-medium text-slate-600">
+                  cloudflared
+                </label>
+                <input
+                  id="cfg-cf-ver"
+                  type="text"
+                  value={config.cloudflaredVersion}
+                  onChange={(e) => onChange('cloudflaredVersion', e.target.value)}
+                  className={`${inputBase} font-mono tabular-nums ${errors.cloudflaredVersion ? 'border-red-500' : 'border-slate-300'}`}
+                />
+              </div>
+              <div>
+                <label htmlFor="cfg-wgcf-ver" className="mb-1 block text-[11px] font-medium text-slate-600">
+                  wgcf
                 </label>
                 <input
                   id="cfg-wgcf-ver"
                   type="text"
                   value={config.wgcfVersion}
                   onChange={(e) => onChange('wgcfVersion', e.target.value)}
-                  className={`${inputBase} font-mono text-xs tabular-nums ${errors.wgcfVersion ? 'border-red-500' : 'border-slate-300'}`}
-                />
-                {errors.wgcfVersion && <p className="mt-1 text-xs text-red-600">{errors.wgcfVersion}</p>}
-              </div>
-              <div>
-                <label htmlFor="cfg-wp-ver" className="mb-1 block text-xs font-medium text-slate-700">
-                  wireproxy 锁定版本
-                </label>
-                <input
-                  id="cfg-wp-ver"
-                  type="text"
-                  value={config.wireproxyVersion}
-                  onChange={(e) => onChange('wireproxyVersion', e.target.value)}
-                  className={`${inputBase} font-mono text-xs tabular-nums ${errors.wireproxyVersion ? 'border-red-500' : 'border-slate-300'}`}
-                />
-                {errors.wireproxyVersion && <p className="mt-1 text-xs text-red-600">{errors.wireproxyVersion}</p>}
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Section 2: 代理与网络模式 */}
-      <div className="border-b border-slate-200">
-        <button
-          type="button"
-          onClick={() => toggle('network')}
-          aria-expanded={openSections.network}
-          className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-semibold text-slate-800 hover:bg-slate-50"
-        >
-          <span>2. 运行模式与网络参数</span>
-          {openSections.network ? (
-            <ChevronDown className="h-4 w-4 text-slate-400" aria-hidden="true" />
-          ) : (
-            <ChevronRight className="h-4 w-4 text-slate-400" aria-hidden="true" />
-          )}
-        </button>
-        {openSections.network && (
-          <div className="space-y-3 px-4 pb-4">
-            <div>
-              <label htmlFor="cfg-backend" className="mb-1 block text-xs font-medium text-slate-700">
-                默认后端模式
-              </label>
-              <select
-                id="cfg-backend"
-                value={config.backendMode}
-                onChange={(e) => onChange('backendMode', e.target.value as BackendMode)}
-                className={`${inputBase} border-slate-300`}
-              >
-                <option value="wireproxy">wireproxy 本地 SOCKS5 代理（推荐）</option>
-                <option value="wgcf-dual">wgcf 双栈 WireGuard 接口</option>
-                <option value="wgcf-v4">wgcf 仅 IPv4 出口</option>
-                <option value="wgcf-v6">wgcf 仅 IPv6 出口</option>
-              </select>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="cfg-routing" className="mb-1 block text-xs font-medium text-slate-700">
-                  路由保护策略
-                </label>
-                <select
-                  id="cfg-routing"
-                  value={config.routingMode}
-                  onChange={(e) => onChange('routingMode', e.target.value as RoutingMode)}
-                  className={`${inputBase} border-slate-300 text-xs`}
-                >
-                  <option value="policy-safe">策略路由防失联</option>
-                  <option value="global-table">全局默认路由</option>
-                </select>
-              </div>
-              <div>
-                <label htmlFor="cfg-iface" className="mb-1 block text-xs font-medium text-slate-700">
-                  网卡接口名
-                </label>
-                <input
-                  id="cfg-iface"
-                  type="text"
-                  value={config.interfaceName}
-                  onChange={(e) => onChange('interfaceName', e.target.value)}
-                  className={`${inputBase} font-mono text-xs ${errors.interfaceName ? 'border-red-500' : 'border-slate-300'}`}
-                />
-                {errors.interfaceName && <p className="mt-1 text-xs text-red-600">{errors.interfaceName}</p>}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2">
-              <div className="col-span-2">
-                <label htmlFor="cfg-socks-host" className="mb-1 block text-xs font-medium text-slate-700">
-                  SOCKS5 监听地址
-                </label>
-                <input
-                  id="cfg-socks-host"
-                  type="text"
-                  value={config.socksBindHost}
-                  onChange={(e) => onChange('socksBindHost', e.target.value)}
-                  className={`${inputBase} font-mono text-xs border-slate-300`}
-                />
-              </div>
-              <div>
-                <label htmlFor="cfg-socks-port" className="mb-1 block text-xs font-medium text-slate-700">
-                  端口
-                </label>
-                <input
-                  id="cfg-socks-port"
-                  type="number"
-                  value={config.socksPort}
-                  onChange={(e) => onChange('socksPort', Number(e.target.value))}
-                  className={`${inputBase} font-mono text-xs tabular-nums ${errors.socksPort ? 'border-red-500' : 'border-slate-300'}`}
+                  className={`${inputBase} font-mono tabular-nums ${errors.wgcfVersion ? 'border-red-500' : 'border-slate-300'}`}
                 />
               </div>
             </div>
-            {errors.socksPort && <p className="-mt-2 text-xs text-red-600">{errors.socksPort}</p>}
-
-            <div className="flex items-center justify-between gap-2 pt-0.5">
-              <label htmlFor="cfg-enable-http" className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
-                <input
-                  id="cfg-enable-http"
-                  type="checkbox"
-                  checked={config.enableHttpProxy}
-                  onChange={(e) => onChange('enableHttpProxy', e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300 accent-blue-700"
-                />
-                同时开启本地 HTTP 代理
-              </label>
-              {config.enableHttpProxy && (
-                <input
-                  id="cfg-http-port"
-                  aria-label="HTTP 代理端口"
-                  type="number"
-                  value={config.httpPort}
-                  onChange={(e) => onChange('httpPort', Number(e.target.value))}
-                  className={`w-20 rounded-md border bg-white px-2 py-1 font-mono text-xs tabular-nums ${
-                    errors.httpPort ? 'border-red-500' : 'border-slate-300'
-                  }`}
-                />
-              )}
-            </div>
-            {errors.httpPort && <p className="-mt-2 text-xs text-red-600">{errors.httpPort}</p>}
-
-            <div>
-              <label htmlFor="cfg-endpoint" className="mb-1 block text-xs font-medium text-slate-700">
-                优选 Endpoint
-              </label>
-              <input
-                id="cfg-endpoint"
-                type="text"
-                value={config.endpoint}
-                onChange={(e) => onChange('endpoint', e.target.value)}
-                className={`${inputBase} font-mono text-xs ${errors.endpoint ? 'border-red-500' : 'border-slate-300'}`}
-              />
-              {errors.endpoint && <p className="mt-1 text-xs text-red-600">{errors.endpoint}</p>}
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="cfg-mtu" className="mb-1 block text-xs font-medium text-slate-700">
-                  MTU
-                </label>
-                <input
-                  id="cfg-mtu"
-                  type="number"
-                  value={config.mtu}
-                  onChange={(e) => onChange('mtu', Number(e.target.value))}
-                  className={`${inputBase} font-mono text-xs tabular-nums ${errors.mtu ? 'border-red-500' : 'border-slate-300'}`}
-                />
-                {errors.mtu && <p className="mt-1 text-xs text-red-600">{errors.mtu}</p>}
-              </div>
-              <div>
-                <label htmlFor="cfg-keepalive" className="mb-1 block text-xs font-medium text-slate-700">
-                  Keepalive (秒)
-                </label>
-                <input
-                  id="cfg-keepalive"
-                  type="number"
-                  value={config.keepalive}
-                  onChange={(e) => onChange('keepalive', Number(e.target.value))}
-                  className={`${inputBase} font-mono text-xs tabular-nums ${errors.keepalive ? 'border-red-500' : 'border-slate-300'}`}
-                />
-                {errors.keepalive && <p className="mt-1 text-xs text-red-600">{errors.keepalive}</p>}
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Section 3: WireGuard 密钥与 client_id 换算 */}
-      <div className="border-b border-slate-200">
-        <button
-          type="button"
-          onClick={() => toggle('keys')}
-          aria-expanded={openSections.keys}
-          className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-semibold text-slate-800 hover:bg-slate-50"
-        >
-          <span>3. 密钥与 Reserved 换算（仅本地）</span>
-          {openSections.keys ? (
-            <ChevronDown className="h-4 w-4 text-slate-400" aria-hidden="true" />
-          ) : (
-            <ChevronRight className="h-4 w-4 text-slate-400" aria-hidden="true" />
-          )}
-        </button>
-        {openSections.keys && (
-          <div className="space-y-3 px-4 pb-4">
-            <div>
-              <label htmlFor="cfg-client-id" className="mb-1 flex items-center justify-between text-xs font-medium text-slate-700">
-                <span>Cloudflare client_id (Base64)</span>
-                <span className="font-mono text-[11px] text-slate-500 tabular-nums">
-                  {reservedResult.ok
-                    ? `[${reservedResult.bytes.join(', ')}]`
-                    : '格式无效'}
-                </span>
-              </label>
-              <input
-                id="cfg-client-id"
-                type="text"
-                value={config.clientId}
-                onChange={(e) => onChange('clientId', e.target.value)}
-                placeholder="例如 AQID（留空输出 [0, 0, 0]）"
-                className={`${inputBase} font-mono text-xs ${errors.clientId ? 'border-red-500' : 'border-slate-300'}`}
-              />
-              {errors.clientId ? (
-                <p className="mt-1 text-xs text-red-600">{errors.clientId}</p>
-              ) : (
-                <p className="mt-1 text-[11px] text-slate-500">
-                  纯浏览器本地解码，自动写入 Xray 与 sing-box 的 reserved 字段。
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="cfg-privkey" className="mb-1 block text-xs font-medium text-slate-700">
-                WireGuard Private Key（可选）
-              </label>
-              <input
-                id="cfg-privkey"
-                type="password"
-                autoComplete="off"
-                value={config.privateKey}
-                onChange={(e) => onChange('privateKey', e.target.value)}
-                placeholder="留空则输出 <YOUR_PRIVATE_KEY> 占位符"
-                className={`${inputBase} font-mono text-xs ${errors.privateKey ? 'border-red-500' : 'border-slate-300'}`}
-              />
-              <p className={`mt-1 text-[11px] ${errors.privateKey ? 'text-red-600' : 'text-slate-500'}`}>
-                {errors.privateKey || keyStatus.message}
+            {(errors.xrayVersion || errors.singboxVersion || errors.cloudflaredVersion || errors.wgcfVersion) && (
+              <p className="text-xs text-red-600">
+                {errors.xrayVersion || errors.singboxVersion || errors.cloudflaredVersion || errors.wgcfVersion}
               </p>
-            </div>
+            )}
           </div>
         )}
       </div>
 
-      {/* Section 4: Xray / sing-box 输出选项 */}
-      <div>
+      {/* 2. 多协议矩阵与端口 */}
+      <div className="border-b border-slate-200">
         <button
           type="button"
-          onClick={() => toggle('clients')}
-          aria-expanded={openSections.clients}
-          className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-semibold text-slate-800 hover:bg-slate-50"
+          onClick={() => toggle('protocols')}
+          aria-expanded={openSections.protocols}
+          className="flex w-full items-center justify-between px-4 py-2.5 text-left text-xs font-semibold text-slate-800 hover:bg-slate-50"
         >
-          <span>4. Xray / sing-box 与进阶选项</span>
-          {openSections.clients ? (
-            <ChevronDown className="h-4 w-4 text-slate-400" aria-hidden="true" />
-          ) : (
-            <ChevronRight className="h-4 w-4 text-slate-400" aria-hidden="true" />
-          )}
+          <span>2. 协议矩阵与端口（{enabledCount}/{PROTOCOL_CATALOG.length}）</span>
+          {openSections.protocols ? <ChevronDown className="h-4 w-4 text-slate-400" /> : <ChevronRight className="h-4 w-4 text-slate-400" />}
         </button>
-        {openSections.clients && (
-          <div className="space-y-3 px-4 pb-5">
-            <div>
-              <label htmlFor="cfg-sb-schema" className="mb-1 block text-xs font-medium text-slate-700">
-                sing-box 配置语法
-              </label>
-              <select
-                id="cfg-sb-schema"
-                value={config.singboxSchema}
-                onChange={(e) => onChange('singboxSchema', e.target.value as SingboxSchema)}
-                className={`${inputBase} border-slate-300 text-xs`}
-              >
-                <option value="endpoint-1.11">1.11+ endpoints 新语法</option>
-                <option value="legacy-outbound">旧版 outbounds 语法</option>
-              </select>
-            </div>
+        {openSections.protocols && (
+          <div className="space-y-1.5 px-4 pb-4">
+            {errors.ports && (
+              <p className="mb-2 rounded border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs text-red-700">
+                {errors.ports}
+              </p>
+            )}
+            {PROTOCOL_CATALOG.map((proto) => {
+              const val = config[proto.key];
+              return (
+                <div
+                  key={proto.key}
+                  className={`flex items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 transition-colors ${
+                    val.enabled ? 'border-slate-200 bg-slate-50/70' : 'border-transparent bg-white'
+                  }`}
+                >
+                  <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={val.enabled}
+                      onChange={(e) => onChange(proto.key, { ...val, enabled: e.target.checked })}
+                      className="h-3.5 w-3.5 shrink-0 rounded border-slate-300 accent-blue-700"
+                    />
+                    <span className="min-w-0">
+                      <span className="block truncate text-xs font-medium text-slate-900">
+                        {proto.label}
+                      </span>
+                      <span className="block truncate text-[10px] text-slate-500">
+                        {proto.core} · {proto.key} · {proto.note}
+                      </span>
+                    </span>
+                  </label>
+                  <input
+                    aria-label={`${proto.label} 端口`}
+                    type="number"
+                    disabled={!val.enabled}
+                    value={val.port}
+                    onChange={(e) => onChange(proto.key, { ...val, port: Number(e.target.value) })}
+                    className={`w-[72px] shrink-0 rounded border px-2 py-1 font-mono text-xs tabular-nums ${
+                      val.enabled
+                        ? errors[proto.key]
+                          ? 'border-red-500 bg-white text-slate-900'
+                          : 'border-slate-300 bg-white text-slate-900'
+                        : 'border-slate-200 bg-slate-100 text-slate-400'
+                    }`}
+                  />
+                </div>
+              );
+            })}
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="cfg-tag" className="mb-1 block text-xs font-medium text-slate-700">
-                  出站 Tag
+            {config.hypt.enabled && (
+              <div className="pt-2">
+                <label htmlFor="cfg-hyjpt" className="mb-1 block text-[11px] font-medium text-slate-700">
+                  Hysteria2 端口跳跃区间（hyjpt，可选）
                 </label>
                 <input
-                  id="cfg-tag"
+                  id="cfg-hyjpt"
                   type="text"
-                  value={config.outboundTag}
-                  onChange={(e) => onChange('outboundTag', e.target.value)}
-                  className={`${inputBase} font-mono text-xs border-slate-300`}
+                  value={config.hyjpt}
+                  onChange={(e) => onChange('hyjpt', e.target.value)}
+                  placeholder="24500-24550"
+                  className={`${inputBase} font-mono tabular-nums ${errors.hyjpt ? 'border-red-500' : 'border-slate-300'}`}
+                />
+                {errors.hyjpt && <p className="mt-1 text-xs text-red-600">{errors.hyjpt}</p>}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* 3. Cloudflare Argo 隧道 */}
+      <div className="border-b border-slate-200">
+        <button
+          type="button"
+          onClick={() => toggle('argo')}
+          aria-expanded={openSections.argo}
+          className="flex w-full items-center justify-between px-4 py-2.5 text-left text-xs font-semibold text-slate-800 hover:bg-slate-50"
+        >
+          <span>3. Cloudflare Argo 隧道</span>
+          {openSections.argo ? <ChevronDown className="h-4 w-4 text-slate-400" /> : <ChevronRight className="h-4 w-4 text-slate-400" />}
+        </button>
+        {openSections.argo && (
+          <div className="space-y-2.5 px-4 pb-4">
+            <div className="grid grid-cols-3 gap-1 rounded-md bg-slate-100 p-1">
+              {(
+                [
+                  { id: 'off', label: '关闭' },
+                  { id: 'temp', label: '临时隧道' },
+                  { id: 'fixed', label: '固定隧道' },
+                ] as { id: ArgoMode; label: string }[]
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => onChange('argoMode', m.id)}
+                  className={`rounded py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                    config.argoMode === m.id
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
+            {config.argoMode !== 'off' && (
+              <>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label htmlFor="cfg-argo-target" className="mb-1 block text-[11px] font-medium text-slate-700">
+                      回源协议 (argo)
+                    </label>
+                    <select
+                      id="cfg-argo-target"
+                      value={config.argoTarget}
+                      onChange={(e) => onChange('argoTarget', e.target.value as ArgoTarget)}
+                      className={`${inputBase} border-slate-300`}
+                    >
+                      <option value="vmpt">vmpt (VMess-WS)</option>
+                      <option value="vwpt">vwpt (VLESS-WS)</option>
+                      <option value="vxpt">vxpt (VLESS-XHTTP)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="cfg-argo-proto" className="mb-1 block text-[11px] font-medium text-slate-700">
+                      隧道协议 (agqc)
+                    </label>
+                    <select
+                      id="cfg-argo-proto"
+                      value={config.argoProtocol}
+                      onChange={(e) => onChange('argoProtocol', e.target.value as ArgoProtocol)}
+                      className={`${inputBase} border-slate-300`}
+                    >
+                      <option value="http2">http2 (TCP)</option>
+                      <option value="quic">quic (UDP)</option>
+                    </select>
+                  </div>
+                </div>
+
+                {config.argoMode === 'fixed' && (
+                  <>
+                    <div>
+                      <label htmlFor="cfg-agn" className="mb-1 block text-[11px] font-medium text-slate-700">
+                        Argo 固定域名 (agn)
+                      </label>
+                      <input
+                        id="cfg-agn"
+                        type="text"
+                        value={config.argoDomain}
+                        onChange={(e) => onChange('argoDomain', e.target.value)}
+                        placeholder="argo.example.com"
+                        className={`${inputBase} font-mono ${errors.argoDomain ? 'border-red-500' : 'border-slate-300'}`}
+                      />
+                      {errors.argoDomain && <p className="mt-1 text-xs text-red-600">{errors.argoDomain}</p>}
+                    </div>
+                    <div>
+                      <label htmlFor="cfg-agk" className="mb-1 block text-[11px] font-medium text-slate-700">
+                        Tunnel Token (agk，建议部署时通过 env 传入)
+                      </label>
+                      <input
+                        id="cfg-agk"
+                        type="password"
+                        autoComplete="off"
+                        value={config.argoToken}
+                        onChange={(e) => onChange('argoToken', e.target.value)}
+                        placeholder="留空不写入文件，避免泄露"
+                        className={`${inputBase} font-mono border-slate-300`}
+                      />
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* 4. 节点身份、伪装与订阅 */}
+      <div className="border-b border-slate-200">
+        <button
+          type="button"
+          onClick={() => toggle('identity')}
+          aria-expanded={openSections.identity}
+          className="flex w-full items-center justify-between px-4 py-2.5 text-left text-xs font-semibold text-slate-800 hover:bg-slate-50"
+        >
+          <span>4. 节点身份、Reality 与本地订阅</span>
+          {openSections.identity ? <ChevronDown className="h-4 w-4 text-slate-400" /> : <ChevronRight className="h-4 w-4 text-slate-400" />}
+        </button>
+        {openSections.identity && (
+          <div className="space-y-2.5 px-4 pb-4">
+            <div>
+              <div className="mb-1 flex items-center justify-between">
+                <label htmlFor="cfg-uuid" className="text-[11px] font-medium text-slate-700">
+                  全局 UUID（留空部署时自动生成）
+                </label>
+                <button
+                  type="button"
+                  onClick={handleGenerateUuid}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 hover:underline"
+                >
+                  <Dices className="h-3 w-3" aria-hidden="true" />
+                  随机生成
+                </button>
+              </div>
+              <input
+                id="cfg-uuid"
+                type="text"
+                value={config.uuid}
+                onChange={(e) => onChange('uuid', e.target.value)}
+                placeholder="<YOUR_UUID>"
+                className={`${inputBase} font-mono ${errors.uuid ? 'border-red-500' : 'border-slate-300'}`}
+              />
+              {errors.uuid && <p className="mt-1 text-xs text-red-600">{errors.uuid}</p>}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label htmlFor="cfg-reym" className="mb-1 block text-[11px] font-medium text-slate-700">
+                  Reality SNI (reym)
+                </label>
+                <input
+                  id="cfg-reym"
+                  type="text"
+                  value={config.reym}
+                  onChange={(e) => onChange('reym', e.target.value)}
+                  className={`${inputBase} font-mono ${errors.reym ? 'border-red-500' : 'border-slate-300'}`}
                 />
               </div>
               <div>
-                <label htmlFor="cfg-prio" className="mb-1 block text-xs font-medium text-slate-700">
-                  系统栈优先级
+                <label htmlFor="cfg-sid" className="mb-1 block text-[11px] font-medium text-slate-700">
+                  shortId
+                </label>
+                <input
+                  id="cfg-sid"
+                  type="text"
+                  value={config.shortId}
+                  onChange={(e) => onChange('shortId', e.target.value)}
+                  className={`${inputBase} font-mono ${errors.shortId ? 'border-red-500' : 'border-slate-300'}`}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label htmlFor="cfg-cfip" className="mb-1 block text-[11px] font-medium text-slate-700">
+                  优选 CDN (cfip)
+                </label>
+                <input
+                  id="cfg-cfip"
+                  type="text"
+                  value={config.cfip}
+                  onChange={(e) => onChange('cfip', e.target.value)}
+                  className={`${inputBase} font-mono border-slate-300`}
+                />
+              </div>
+              <div>
+                <label htmlFor="cfg-ippz" className="mb-1 block text-[11px] font-medium text-slate-700">
+                  出站栈 (ippz)
                 </label>
                 <select
-                  id="cfg-prio"
-                  value={config.stackPriority}
-                  onChange={(e) => onChange('stackPriority', e.target.value as StackPriority)}
-                  className={`${inputBase} border-slate-300 text-xs`}
+                  id="cfg-ippz"
+                  value={config.ippz}
+                  onChange={(e) => onChange('ippz', e.target.value as StackPriority)}
+                  className={`${inputBase} border-slate-300`}
                 >
-                  <option value="keep">保持系统默认</option>
+                  <option value="auto">auto</option>
                   <option value="ipv4">IPv4 优先</option>
                   <option value="ipv6">IPv6 优先</option>
                 </select>
               </div>
             </div>
 
-            <div>
-              <label htmlFor="cfg-dns" className="mb-1 block text-xs font-medium text-slate-700">
-                WireGuard DNS
-              </label>
-              <input
-                id="cfg-dns"
-                type="text"
-                value={config.dnsServers}
-                onChange={(e) => onChange('dnsServers', e.target.value)}
-                className={`${inputBase} font-mono text-xs border-slate-300`}
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label htmlFor="cfg-proxy-user" className="mb-1 block text-xs font-medium text-slate-700">
-                  代理用户名（可选）
+                <label htmlFor="cfg-name" className="mb-1 block text-[11px] font-medium text-slate-700">
+                  节点名前缀 (name)
                 </label>
                 <input
-                  id="cfg-proxy-user"
+                  id="cfg-name"
                   type="text"
-                  value={config.proxyUsername}
-                  onChange={(e) => onChange('proxyUsername', e.target.value)}
-                  className={`${inputBase} font-mono text-xs border-slate-300`}
+                  value={config.nodeName}
+                  onChange={(e) => onChange('nodeName', e.target.value)}
+                  className={`${inputBase} font-mono border-slate-300`}
                 />
               </div>
               <div>
-                <label htmlFor="cfg-proxy-pass" className="mb-1 block text-xs font-medium text-slate-700">
-                  代理密码（可选）
+                <label htmlFor="cfg-host" className="mb-1 block text-[11px] font-medium text-slate-700">
+                  服务器 IP/域名（可选）
                 </label>
                 <input
-                  id="cfg-proxy-pass"
-                  type="password"
-                  autoComplete="new-password"
-                  value={config.proxyPassword}
-                  onChange={(e) => onChange('proxyPassword', e.target.value)}
-                  className={`${inputBase} font-mono text-xs border-slate-300`}
+                  id="cfg-host"
+                  type="text"
+                  value={config.serverHost}
+                  onChange={(e) => onChange('serverHost', e.target.value)}
+                  placeholder="<SERVER_HOST>"
+                  className={`${inputBase} font-mono border-slate-300`}
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={config.subEnabled}
+                  onChange={(e) => onChange('subEnabled', e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-slate-300 accent-blue-700"
+                />
+                本地订阅 HTTP (127.0.0.1)
+              </label>
+              {config.subEnabled && (
+                <input
+                  aria-label="订阅服务端口"
+                  type="number"
+                  value={config.subPort}
+                  onChange={(e) => onChange('subPort', Number(e.target.value))}
+                  className="w-[72px] rounded border border-slate-300 px-2 py-1 font-mono text-xs tabular-nums"
+                />
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 5. WARP 出站分流 */}
+      <div>
+        <button
+          type="button"
+          onClick={() => toggle('warp')}
+          aria-expanded={openSections.warp}
+          className="flex w-full items-center justify-between px-4 py-2.5 text-left text-xs font-semibold text-slate-800 hover:bg-slate-50"
+        >
+          <span>5. WARP 出站分流与 Reserved 换算</span>
+          {openSections.warp ? <ChevronDown className="h-4 w-4 text-slate-400" /> : <ChevronRight className="h-4 w-4 text-slate-400" />}
+        </button>
+        {openSections.warp && (
+          <div className="space-y-2.5 px-4 pb-5">
+            <div>
+              <label htmlFor="cfg-warp-mode" className="mb-1 block text-[11px] font-medium text-slate-700">
+                WARP 出站组合 (warp)
+              </label>
+              <select
+                id="cfg-warp-mode"
+                value={config.warpMode}
+                onChange={(e) => onChange('warpMode', e.target.value as WarpRoutingMode)}
+                className={`${inputBase} border-slate-300`}
+              >
+                <option value="off">关闭 WARP 出站</option>
+                <option value="split-media">仅 AI / 流媒体走 WARP（推荐）</option>
+                <option value="all-xray">Xray 全部流量走 WARP</option>
+                <option value="all-singbox">sing-box 全部流量走 WARP</option>
+                <option value="all-both">双核全部流量走 WARP</option>
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="cfg-warp-cid" className="mb-1 flex items-center justify-between text-[11px] font-medium text-slate-700">
+                <span>Cloudflare client_id (Base64)</span>
+                <span className="font-mono text-slate-500 tabular-nums">
+                  {reservedResult.ok ? `[${reservedResult.bytes.join(', ')}]` : '无效'}
+                </span>
+              </label>
+              <input
+                id="cfg-warp-cid"
+                type="text"
+                value={config.warpClientId}
+                onChange={(e) => onChange('warpClientId', e.target.value)}
+                placeholder="例如 AQID（留空输出 [0, 0, 0]）"
+                className={`${inputBase} font-mono ${errors.warpClientId ? 'border-red-500' : 'border-slate-300'}`}
+              />
+              {errors.warpClientId && <p className="mt-1 text-xs text-red-600">{errors.warpClientId}</p>}
+            </div>
+
+            <div>
+              <label htmlFor="cfg-warp-key" className="mb-1 block text-[11px] font-medium text-slate-700">
+                WARP Private Key（可选，留空输出占位符）
+              </label>
+              <input
+                id="cfg-warp-key"
+                type="password"
+                autoComplete="off"
+                value={config.warpPrivateKey}
+                onChange={(e) => onChange('warpPrivateKey', e.target.value)}
+                placeholder="<YOUR_WARP_PRIVATE_KEY>"
+                className={`${inputBase} font-mono ${errors.warpPrivateKey ? 'border-red-500' : 'border-slate-300'}`}
+              />
+              <p className={`mt-1 text-[11px] ${errors.warpPrivateKey ? 'text-red-600' : 'text-slate-500'}`}>
+                {errors.warpPrivateKey || keyStatus.message}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <div className="col-span-2">
+                <label htmlFor="cfg-warp-ep" className="mb-1 block text-[11px] font-medium text-slate-700">
+                  Endpoint
+                </label>
+                <input
+                  id="cfg-warp-ep"
+                  type="text"
+                  value={config.warpEndpoint}
+                  onChange={(e) => onChange('warpEndpoint', e.target.value)}
+                  className={`${inputBase} font-mono border-slate-300`}
+                />
+              </div>
+              <div>
+                <label htmlFor="cfg-warp-mtu" className="mb-1 block text-[11px] font-medium text-slate-700">
+                  MTU
+                </label>
+                <input
+                  id="cfg-warp-mtu"
+                  type="number"
+                  value={config.warpMtu}
+                  onChange={(e) => onChange('warpMtu', Number(e.target.value))}
+                  className={`${inputBase} font-mono tabular-nums ${errors.warpMtu ? 'border-red-500' : 'border-slate-300'}`}
                 />
               </div>
             </div>

@@ -3,6 +3,7 @@ import {
   Check,
   Copy,
   Download,
+  FileBox,
   FileCode2,
   FileJson2,
   FileText,
@@ -11,7 +12,7 @@ import {
   Terminal,
   X,
 } from 'lucide-react';
-import type { GeneratedFile } from '../types/warp';
+import type { GeneratedFile } from '../types/argosbx';
 import { CodeViewer } from './CodeViewer';
 
 interface FileWorkbenchProps {
@@ -25,7 +26,13 @@ interface FileWorkbenchProps {
   onOpenAudit: () => void;
 }
 
-const GROUP_ORDER: GeneratedFile['group'][] = ['核心脚本', '客户端配置', '完整性与审计', '文档'];
+const GROUP_ORDER: GeneratedFile['group'][] = [
+  '核心脚本',
+  '内核与隧道配置',
+  '容器与订阅',
+  '完整性与审计',
+  '文档',
+];
 
 function getFileIcon(file: GeneratedFile) {
   switch (file.language) {
@@ -35,6 +42,8 @@ function getFileIcon(file: GeneratedFile) {
       return FileJson2;
     case 'yaml':
       return ShieldCheck;
+    case 'dockerfile':
+      return FileBox;
     case 'ini':
       return FileCode2;
     default:

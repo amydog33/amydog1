@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import type { FileLanguage } from '../types/warp';
+import type { FileLanguage } from '../types/argosbx';
 
 interface CodeViewerProps {
   content: string;
@@ -14,6 +14,20 @@ interface Token {
 
 function tokenizeLine(line: string, language: FileLanguage): Token[] {
   if (!line) return [{ text: '' }];
+
+  if (language === 'dockerfile') {
+    if (/^\s*#/.test(line)) return [{ text: line, className: 'text-slate-400 italic' }];
+    const m = line.match(/^(\s*)(FROM|ARG|ENV|RUN|WORKDIR|CMD|COPY|ADD|ENTRYPOINT|EXPOSE)(\s+)(.*)$/);
+    if (m) {
+      return [
+        { text: m[1] },
+        { text: m[2], className: 'text-sky-300 font-semibold' },
+        { text: m[3] },
+        { text: m[4], className: 'text-emerald-200' },
+      ];
+    }
+    return [{ text: line, className: 'text-slate-200' }];
+  }
 
   if (language === 'bash') {
     if (/^\s*#/.test(line)) {

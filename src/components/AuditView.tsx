@@ -1,6 +1,6 @@
 import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
 import { BBS29_COMPARISON_ROWS } from '../lib/securityAudit';
-import type { AuditItem } from '../types/warp';
+import type { AuditItem } from '../types/argosbx';
 
 interface AuditViewProps {
   items: AuditItem[];
