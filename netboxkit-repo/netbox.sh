@@ -192,22 +192,68 @@ load_pinned_hashes() {
 }
 
 install_deps() {
-  c_info "安装基础依赖..."
+  local missing_pkgs=()
+  local need_cert="no"
+  [[ -n "${XUPT}${XCPT}${HYPT}${TUPT}${ANPT}${NVPT}" ]] && need_cert="yes"
+
+  if ! command -v curl >/dev/null 2>&1 && ! command -v wget >/dev/null 2>&1; then
+    missing_pkgs+=("curl" "ca-certificates")
+  fi
+  command -v tar >/dev/null 2>&1 || missing_pkgs+=("tar")
+  command -v python3 >/dev/null 2>&1 || missing_pkgs+=("python3")
+  if [[ "${need_cert}" == "yes" ]] && ! command -v openssl >/dev/null 2>&1; then
+    missing_pkgs+=("openssl")
+  fi
+
+  if (( ${#missing_pkgs[@]} == 0 )); then
+    c_ok "基础依赖已就绪，跳过系统软件源更新。"
+    return 0
+  fi
+
+  c_info "检测到缺失依赖 (${missing_pkgs[*]})，正在安装..."
   if command -v apt-get >/dev/null 2>&1; then
-    DEBIAN_FRONTEND=noninteractive apt-get update -y
-    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-      curl ca-certificates jq tar unzip openssl iproute2 python3
+    if ! DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${missing_pkgs[@]}" >/dev/null 2>&1; then
+      DEBIAN_FRONTEND=noninteractive apt-get update -y \
+        -o Acquire::Languages=none \
+        -o Acquire::PDiffs=false \
+        -o Acquire::GzipIndexes=true || c_err "apt-get update 失败（可能机器内存过低），请手动安装: ${missing_pkgs[*]}"
+      DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        -o Acquire::Languages=none "${missing_pkgs[@]}"
+    fi
   elif command -v dnf >/dev/null 2>&1; then
-    dnf install -y curl ca-certificates jq tar unzip openssl iproute python3
+    dnf install -y "${missing_pkgs[@]}"
   elif command -v yum >/dev/null 2>&1; then
-    yum install -y curl ca-certificates jq tar unzip openssl iproute python3
+    yum install -y "${missing_pkgs[@]}"
   elif command -v apk >/dev/null 2>&1; then
-    apk add --no-cache curl ca-certificates jq tar unzip openssl iproute2 python3
+    apk add --no-cache "${missing_pkgs[@]}"
+  else
+    c_err "请先手动安装缺失依赖: ${missing_pkgs[*]}"
+  fi
+}
+
+extract_xray_zip() {
+  local zip_file="$1" dest_dir="$2"
+  if command -v unzip >/dev/null 2>&1; then
+    unzip -q -o "${zip_file}" xray geoip.dat geosite.dat -d "${dest_dir}"
+  else
+    python3 - "${zip_file}" "${dest_dir}" <<'PYUNZIP'
+import os, sys, zipfile
+zf_path, out_dir = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(zf_path) as zf:
+    for name in ("xray", "geoip.dat", "geosite.dat"):
+        if name in zf.namelist():
+            with zf.open(name) as src, open(os.path.join(out_dir, name), "wb") as dst:
+                dst.write(src.read())
+PYUNZIP
   fi
 }
 
 install_xray() {
-  local arch x_arch tmp expected var_name
+  local force="${1:-}" arch x_arch tmp expected var_name
+  if [[ "${force}" != "force" && -x "${BIN_DIR}/xray" ]] && "${BIN_DIR}/xray" version 2>/dev/null | grep -qF "${XRAY_VERSION#v}"; then
+    c_info "Xray-core ${XRAY_VERSION} 已安装，跳过重复下载。"
+    return 0
+  fi
   arch="$(detect_arch)"
   load_pinned_hashes
   [[ "${arch}" == "amd64" ]] && x_arch="64" || x_arch="arm64-v8a"
@@ -217,14 +263,18 @@ install_xray() {
   var_name="XRAY_SHA256_${arch}"
   expected="${!var_name:-}"
   verify_sha256 "${tmp}/xray.zip" "${expected}"
-  unzip -q -o "${tmp}/xray.zip" xray geoip.dat geosite.dat -d "${BIN_DIR}"
+  extract_xray_zip "${tmp}/xray.zip" "${BIN_DIR}"
   chmod 0755 "${BIN_DIR}/xray"
   rm -rf "${tmp}"
   c_ok "Xray-core 安装完成"
 }
 
 install_singbox() {
-  local arch tmp expected var_name
+  local force="${1:-}" arch tmp expected var_name
+  if [[ "${force}" != "force" && -x "${BIN_DIR}/sing-box" ]] && "${BIN_DIR}/sing-box" version 2>/dev/null | grep -qF "${SINGBOX_VER_NUM}"; then
+    c_info "sing-box ${SINGBOX_VERSION} 已安装，跳过重复下载。"
+    return 0
+  fi
   arch="$(detect_arch)"
   load_pinned_hashes
   tmp="$(mktemp -d)"
@@ -241,7 +291,11 @@ install_singbox() {
 }
 
 install_cloudflared() {
-  local arch tmp expected var_name
+  local force="${1:-}" arch tmp expected var_name
+  if [[ "${force}" != "force" && -x "${BIN_DIR}/cloudflared" ]] && "${BIN_DIR}/cloudflared" --version 2>/dev/null | grep -qF "${CLOUDFLARED_VERSION}"; then
+    c_info "cloudflared ${CLOUDFLARED_VERSION} 已安装，跳过重复下载。"
+    return 0
+  fi
   arch="$(detect_arch)"
   load_pinned_hashes
   tmp="$(mktemp)"
@@ -257,6 +311,10 @@ install_cloudflared() {
 
 install_wgcf() {
   local arch tmp expected var_name
+  if [[ -x "${BIN_DIR}/wgcf" ]]; then
+    c_info "wgcf 已安装，跳过重复下载。"
+    return 0
+  fi
   arch="$(detect_arch)"
   load_pinned_hashes
   tmp="$(mktemp)"
@@ -277,18 +335,24 @@ ensure_local_secrets() {
   if [[ -z "${UUID}" ]]; then
     if [[ -f "${APP_DIR}/uuid" ]]; then
       UUID="$(cat "${APP_DIR}/uuid")"
-    else
+    elif [[ -x "${BIN_DIR}/xray" ]]; then
       UUID="$("${BIN_DIR}/xray" uuid)"
+      printf '%s' "${UUID}" > "${APP_DIR}/uuid"
+      chmod 600 "${APP_DIR}/uuid"
+    else
+      UUID="$(python3 -c 'import uuid; print(uuid.uuid4())')"
       printf '%s' "${UUID}" > "${APP_DIR}/uuid"
       chmod 600 "${APP_DIR}/uuid"
     fi
   fi
 
   if [[ ! -f "${APP_DIR}/reality.env" ]]; then
-    local keys priv pub
-    keys="$("${BIN_DIR}/xray" x25519)"
-    priv="$(printf '%s\n' "${keys}" | awk '/PrivateKey:|Private key:/ {print $NF}' | head -n1)"
-    pub="$(printf '%s\n' "${keys}" | awk '/Password:|Public key:/ {print $NF}' | head -n1)"
+    local keys priv="" pub=""
+    if [[ -x "${BIN_DIR}/xray" ]]; then
+      keys="$("${BIN_DIR}/xray" x25519)"
+      priv="$(printf '%s\n' "${keys}" | awk '/PrivateKey:|Private key:/ {print $NF}' | head -n1)"
+      pub="$(printf '%s\n' "${keys}" | awk '/Password:|Public key:/ {print $NF}' | head -n1)"
+    fi
     cat > "${APP_DIR}/reality.env" <<EOF
 REALITY_PRIVATE_KEY="${priv}"
 REALITY_PUBLIC_KEY="${pub}"
@@ -296,13 +360,17 @@ EOF
     chmod 600 "${APP_DIR}/reality.env"
   fi
 
-  if [[ ! -f "${APP_DIR}/certs/cert.pem" || ! -f "${APP_DIR}/certs/private.key" ]]; then
-    local cert_cn="${REYM:-www.microsoft.com}"
-    openssl req -x509 -nodes -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 \
-      -keyout "${APP_DIR}/certs/private.key" \
-      -out "${APP_DIR}/certs/cert.pem" \
-      -days 3650 -subj "/CN=${cert_cn}" >/dev/null 2>&1
-    chmod 600 "${APP_DIR}/certs/private.key"
+  if [[ -n "${XUPT}${XCPT}${HYPT}${TUPT}${ANPT}${NVPT}" && ( ! -f "${APP_DIR}/certs/cert.pem" || ! -f "${APP_DIR}/certs/private.key" ) ]]; then
+    if command -v openssl >/dev/null 2>&1; then
+      local cert_cn="${REYM:-www.microsoft.com}"
+      openssl req -x509 -nodes -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 \
+        -keyout "${APP_DIR}/certs/private.key" \
+        -out "${APP_DIR}/certs/cert.pem" \
+        -days 3650 -subj "/CN=${cert_cn}" >/dev/null 2>&1
+      chmod 600 "${APP_DIR}/certs/private.key"
+    else
+      c_warn "未检测到 openssl，无法生成本地自签证书（TLS 类入站可能无法启动）。"
+    fi
   fi
 
   if [[ -n "${SSPT}" && ! -f "${APP_DIR}/ss2022.key" ]]; then
@@ -765,10 +833,13 @@ install_shortcut() {
 }
 
 run_install_flow() {
-  install_deps
   resolve_all_ports
-  install_xray
-  install_singbox
+  install_deps
+  local need_xray="no" need_sb="no"
+  [[ -n "${VLPT}${XHPT}${VXPT}${VWPT}${XUPT}${XCPT}${ARPT}" ]] && need_xray="yes"
+  [[ -n "${VMPT}${HYPT}${TUPT}${ANPT}${SNPT}${NVPT}${ARPT}${SSPT}${SOPT}" ]] && need_sb="yes"
+  [[ "${need_xray}" == "yes" ]] && install_xray
+  [[ "${need_sb}" == "yes" ]] && install_singbox
   [[ "${ARGO_MODE}" != "off" ]] && install_cloudflared
   [[ -n "${WARP_MODE}" ]] && install_wgcf
   ensure_local_secrets
@@ -805,9 +876,9 @@ main() {
   case "${action}" in
     install|rep) run_install_flow; exit 0 ;;
     list|status) show_nodes_and_status; exit 0 ;;
-    upx) install_xray; restart_services; exit 0 ;;
-    ups) install_singbox; restart_services; exit 0 ;;
-    upa) install_cloudflared; restart_services; exit 0 ;;
+    upx) install_xray force; restart_services; exit 0 ;;
+    ups) install_singbox force; restart_services; exit 0 ;;
+    upa) install_cloudflared force; restart_services; exit 0 ;;
     res) restart_services; exit 0 ;;
     del|uninstall) uninstall_all; exit 0 ;;
     menu) ;;
@@ -820,9 +891,9 @@ main() {
     case "${choice}" in
       1|rep) run_install_flow ;;
       list) show_nodes_and_status ;;
-      upx) install_xray; restart_services ;;
-      ups) install_singbox; restart_services ;;
-      upa) install_cloudflared; restart_services ;;
+      upx) install_xray force; restart_services ;;
+      ups) install_singbox force; restart_services ;;
+      upa) install_cloudflared force; restart_services ;;
       res) restart_services ;;
       del) uninstall_all; exit 0 ;;
       0) exit 0 ;;
