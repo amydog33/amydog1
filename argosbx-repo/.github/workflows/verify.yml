@@ -1,0 +1,37 @@
+name: Verify Private ArgoSBX Repo
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: ShellCheck scripts
+        run: |
+          shellcheck --severity=warning argosbx.sh sap.sh saph.sh sapsbx.sh sapsbxh.sh container/nodejs/start.sh scripts/update-upstream-hashes.sh
+
+      - name: Validate JSON configs
+        run: |
+          jq empty xray/config.json
+          jq empty sing-box/config.json
+
+      - name: Verify SHA-256 manifest
+        run: |
+          sha256sum -c manifest.sha256
+
+      - name: Reject insecure TLS flags in scripts
+        run: |
+          if grep -rnE '(--no-check-certificate|curl[[:space:]]+-[a-zA-Z]*k|http://([^1]|1[^2]))' argosbx.sh sap.sh saph.sh sapsbx.sh sapsbxh.sh container/ scripts/; then
+            echo "发现不安全的 TLS 参数或明文 HTTP 下载，请修正。"
+            exit 1
+          fi

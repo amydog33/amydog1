@@ -1,0 +1,678 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>自控 ArgoSBX — 命令工作台</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f4f2ec;
+      --paper: #ffffff;
+      --paper-soft: #faf9f6;
+      --border: #e2dfd6;
+      --border-strong: #d5d1c5;
+      --ink: #16201c;
+      --muted: #5a6661;
+      --accent: #0f766e;
+      --accent-hover: #115e59;
+      --accent-soft: #eef7f5;
+      --accent-border: #9ecfc6;
+      --console-bg: #151f1c;
+      --console-well: #0d1412;
+      --console-border: #2b3f39;
+      --console-ink: #e6efe9;
+      --console-mint: #a7f3d0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px 16px 48px;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1340px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+    .hero {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      background: var(--paper); border: 1px solid var(--border); border-radius: 16px; padding: 16px 20px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .mark {
+      width: 32px; height: 32px; border-radius: 9px; background: var(--accent); color: #fff;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; font-size: 14px;
+    }
+    .hero h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
+    .hero p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    .hero-meta {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
+      color: var(--accent); font-weight: 600; background: var(--accent-soft);
+      border: 1px solid var(--accent-border); border-radius: 8px; padding: 5px 10px;
+    }
+    .layout { display: grid; grid-template-columns: 1fr; gap: 18px; }
+    @media (min-width: 1024px) { .layout { grid-template-columns: minmax(0, 1fr) 400px; align-items: start; } }
+    .left { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+    .card {
+      background: var(--paper); border: 1px solid var(--border); border-radius: 16px; padding: 18px 20px;
+    }
+    .card h2 { margin: 0 0 4px; font-size: 15px; font-weight: 700; color: #121c19; }
+    .desc { margin: 0 0 14px; font-size: 12px; color: var(--muted); }
+    .proto-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    @media (min-width: 600px) { .proto-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (min-width: 1240px) { .proto-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    .tile {
+      border: 1px solid var(--border); background: var(--paper-soft); border-radius: 12px; padding: 11px 12px;
+      transition: border-color .15s, background .15s;
+    }
+    .tile.is-on { border-color: var(--accent-border); background: var(--accent-soft); }
+    .tile-head { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+    .tile-head input[type="checkbox"] { margin-top: 2px; accent-color: var(--accent); flex-shrink: 0; }
+    .tile-meta { min-width: 0; }
+    .tile-name { display: block; font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tile-sub { display: block; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+    .key { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; color: var(--accent); }
+    .tile-port { display: flex; align-items: center; gap: 6px; margin-top: 9px; font-size: 11px; color: var(--muted); }
+    .tile-port > span { flex-shrink: 0; white-space: nowrap; }
+    .port-in {
+      width: 100%; padding: 5px 8px; border-radius: 7px; border: 1px solid var(--border-strong);
+      background: #fff; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--ink);
+    }
+    .port-in:focus, .input:focus, .select:focus { outline: none; border-color: var(--accent); }
+    .fields-2 { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    @media (min-width: 640px) { .fields-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .span-2 { grid-column: 1 / -1; }
+    .field label {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 12px; font-weight: 500; color: #2f3b36; margin-bottom: 4px;
+    }
+    .input, .select {
+      width: 100%; background: var(--paper-soft); border: 1px solid var(--border-strong);
+      border-radius: 8px; padding: 7px 10px; color: var(--ink); font-size: 12.5px;
+    }
+    .sub-pair { display: grid; grid-template-columns: 1fr; gap: 18px; }
+    @media (min-width: 720px) { .sub-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .console {
+      background: var(--console-bg); border: 1px solid var(--console-border); border-radius: 16px;
+      padding: 18px; color: var(--console-ink);
+    }
+    @media (min-width: 1024px) { .console { position: sticky; top: 20px; } }
+    .console-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .console h2 { margin: 0; font-size: 14.5px; font-weight: 600; color: #fff; }
+    .radios {
+      display: inline-flex; background: var(--console-well); border: 1px solid var(--console-border);
+      border-radius: 7px; padding: 2px; gap: 2px;
+    }
+    .radios label {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px;
+      padding: 3px 9px; border-radius: 5px; cursor: pointer; color: #9cb0a7;
+    }
+    .radios input { display: none; }
+    .radios label:has(input:checked) { background: var(--accent); color: #fff; font-weight: 600; }
+    .console-desc { margin: 8px 0 12px; font-size: 11.5px; color: #9cb0a7; line-height: 1.5; }
+    textarea {
+      width: 100%; min-height: 138px; resize: vertical;
+      background: var(--console-well); border: 1px solid var(--console-border); border-radius: 10px;
+      padding: 11px 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px; line-height: 1.55; color: var(--console-mint); outline: none;
+    }
+    textarea:focus { border-color: #14b8a6; }
+    .actions { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 10px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 8px 14px; border-radius: 8px; border: 1px solid var(--console-border);
+      background: #1b2925; color: #e2ede7; font-size: 12.5px; font-weight: 500; cursor: pointer;
+    }
+    .btn:hover { background: #243731; }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    .btn-primary:hover { background: #14b8a6; color: #08221e; border-color: #14b8a6; }
+    .quick-wrap { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--console-border); }
+    .quick-title { margin: 0 0 9px; font-size: 11.5px; font-weight: 600; color: #c5d6ce; }
+    .quick-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .quick-btn {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 6px 9px; border-radius: 8px; border: 1px solid var(--console-border);
+      background: #192521; color: #e1ece6; font-size: 11.5px; cursor: pointer; text-align: left;
+    }
+    .quick-btn:hover { border-color: #14b8a6; background: #20302b; }
+    .quick-btn .code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; color: #6ee7b7; }
+    .quick-btn.full { grid-column: 1 / -1; }
+    .foot { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--console-border); font-size: 11px; color: #8ea39a; display: flex; flex-direction: column; gap: 4px; }
+    .foot a { color: #6ee7b7; text-decoration: none; word-break: break-all; }
+    .foot a:hover { text-decoration: underline; }
+    .toast {
+      position: fixed; right: 20px; bottom: 20px; padding: 9px 14px;
+      background: var(--console-bg); border: 1px solid #2c423b; border-radius: 8px;
+      color: #d1fae5; font-size: 12.5px; opacity: 0; pointer-events: none; transition: opacity .2s;
+      box-shadow: 0 8px 24px rgba(0,0,0,.22);
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <div class="brand">
+        <span class="mark">&gt;_</span>
+        <div>
+          <h1>自控 ArgoSBX 命令工作台</h1>
+          <p>单一公开 GitHub 仓库托管 · 强制 HTTPS TLS 1.2+ · 零第三方作者域名依赖</p>
+        </div>
+      </div>
+      <div class="hero-meta">命令别名: asbx</div>
+    </div>
+
+    <div class="layout">
+      <div class="left">
+        <div class="card">
+          <h2>代理协议矩阵（6 Xray + 9 sing-box）</h2>
+          <p class="desc">勾选所需协议并设定端口，右侧 SSH 一键命令实时生成。</p>
+          <div class="proto-grid">
+          <div class="tile is-on" data-tile="vlpt">
+            <label class="tile-head">
+              <input type="checkbox" data-proto="vlpt" checked />
+              <span class="tile-meta">
+                <span class="tile-name">Vless-tcp-reality-vision-enc</span>
+                <span class="tile-sub"><span class="key">vlpt</span> · Xray</span>
+              </span>
+            </label>
+            <div class="tile-port">
+              <span>端口</span>
+              <input type="text" class="port-in" data-port="vlpt" value="443" placeholder="留空则随机端口" />
+            </div>
+          </div>
+          <div class="tile is-on" data-tile="xhpt">
+            <label class="tile-head">
+              <input type="checkbox" data-proto="xhpt" checked />
+              <span class="tile-meta">
+                <span class="tile-name">Vless-xhttp-reality-vision-enc</span>
+                <span class="tile-sub"><span class="key">xhpt</span> · Xray</span>
+              </span>
+            </label>
+            <div class="tile-port">
+              <span>端口</span>
+              <input type="text" class="port-in" data-port="xhpt" value="8443" placeholder="留空则随机端口" />
+            </div>
+          </div>
+          <div class="tile" data-tile="vxpt">
+            <label class="tile-head">
+              <input type="checkbox" data-proto="vxpt" />
+              <span class="tile-meta">
+                <span class="tile-name">Vless-xhttp-vision-enc</span>
+                <span class="tile-sub"><span class="key">vxpt</span> · Xray</span>
+              </span>
+            </label>
+            <div class="tile-port">
+              <span>端口</span>
+              <input type="text" class="port-in" data-port="vxpt" value="" placeholder="留空则随机端口（Argo/回源）" />
+            </div>
+          </div>
+          <div class="tile is-on" data-tile="vwpt">
+            <label class="tile-head">
+              <input type="checkbox" data-proto="vwpt" checked />
+              <span class="tile-meta">
+                <span class="tile-name">Vless-ws-enc</span>
+                <span class="tile-sub"><span class="key">vwpt</span> · Xray</span>
+              </span>
+            </label>
+            <div class="tile-port">
+              <span>端口</span>
+              <input type="text" class="port-in" data-port="vwpt" value="8002" placeholder="留空则随机端口（Argo固定隧道同端口）" />
+            </div>
+          </div>
+          <div class="tile" data-tile="xupt">
+            <label class="tile-head">
+              <input type="checkbox" data-proto="xupt" />
+              <span class="tile-meta">
+                <span class="tile-name">Vless-xhttp-tls-UDP</span>
+                <span class="tile-sub"><span class="key">xupt</span> · Xray</span>
+              </span>
+            </label>
+            <div class="tile-port">
+              <span>端口</span>
+              <input type="text" class="port-in" data-port="xupt" value="" placeholder="留空则随机端口" />
+            </div>
+          </div>
+          <div class="tile" data-tile="xcpt">
+            <label class="tile-head">
+              <input type="checkbox" data-proto="xcpt" />
+              <span class="tile-meta">
+                <span class="tile-name">Vless-xhttp-tls-TCP/UDP</span>
+                <span class="tile-sub"><span class="key">xcpt</span> · Xray</span>
+              </span>
+            </label>
+            <div class="tile-port">
+              <span>端口</span>
+              <input type="text" class="port-in" data-port="xcpt" value="" placeholder="留空则随机端口（443+域名证书可用）" />
+            </div>
+          </div>
+          <div class="tile is-on" data-tile="vmpt">
+            <label class="tile-head">
+              <input type="checkbox" data-proto="vmpt" checked />
+              <span class="tile-meta">
+                <span class="tile-name">Vmess-ws</span>
+                <span class="tile-sub"><span class="key">vmpt</span> · sing-box</span>
+              </span>
+            </label>
+            <div class="tile-port">
+              <span>端口</span>
+              <input type="text" class="port-in" data-port="vmpt" value="8003" placeholder="留空则随机端口（Argo固定隧道同端口）" />
+            </div>
+          </div>
+          <div class="tile is-on" data-tile="hypt">
+            <label class="tile-head">
+              <input type="checkbox" data-proto="hypt" checked />
+              <span class="tile-meta">
+                <span class="tile-name">Hysteria2</span>
+                <span class="tile-sub"><span class="key">hypt</span> · sing-box</span>
+              </span>
+            </label>
+            <div class="tile-port">
+              <span>端口</span>
+              <input type="text" class="port-in" data-port="hypt" value="24443" placeholder="留空则随机端口" />
+            </div>
+          </div>
+          <div class="tile" data-tile="tupt">
+            <label class="tile-head">
+              <input type="checkbox" data-proto="tupt" />
+              <span class="tile-meta">
+                <span class="tile-name">Tuic</span>
+                <span class="tile-sub"><span class="key">tupt</span> · sing-box</span>
+              </span>
+            </label>
+            <div class="tile-port">
+              <span>端口</span>
+              <input type="text" class="port-in" data-port="tupt" value="" placeholder="留空则随机端口" />
+            </div>
+          </div>
+          <div class="tile is-on" data-tile="anpt">
+            <label class="tile-head">
+              <input type="checkbox" data-proto="anpt" checked />
+              <span class="tile-meta">
+                <span class="tile-name">AnyTLS</span>
+                <span class="tile-sub"><span class="key">anpt</span> · sing-box</span>
+              </span>
+            </label>
+            <div class="tile-port">
+              <span>端口</span>
+              <input type="text" class="port-in" data-port="anpt" value="26443" placeholder="留空则随机端口" />
+            </div>
+          </div>
+          <div class="tile" data-tile="snpt">
+            <label class="tile-head">
+              <input type="checkbox" data-proto="snpt" />
+              <span class="tile-meta">
+                <span class="tile-name">Snell-v6</span>
+                <span class="tile-sub"><span class="key">snpt</span> · sing-box</span>
+              </span>
+            </label>
+            <div class="tile-port">
+              <span>端口</span>
+              <input type="text" class="port-in" data-port="snpt" value="" placeholder="留空则随机端口" />
+            </div>
+          </div>
+          <div class="tile" data-tile="nvpt">
+            <label class="tile-head">
+              <input type="checkbox" data-proto="nvpt" />
+              <span class="tile-meta">
+                <span class="tile-name">Naiveproxy</span>
+                <span class="tile-sub"><span class="key">nvpt</span> · sing-box</span>
+              </span>
+            </label>
+            <div class="tile-port">
+              <span>端口</span>
+              <input type="text" class="port-in" data-port="nvpt" value="" placeholder="需域名 IP 证书 TLS，留空则随机端口" />
+            </div>
+          </div>
+          <div class="tile" data-tile="arpt">
+            <label class="tile-head">
+              <input type="checkbox" data-proto="arpt" />
+              <span class="tile-meta">
+                <span class="tile-name">Any-reality</span>
+                <span class="tile-sub"><span class="key">arpt</span> · sing-box</span>
+              </span>
+            </label>
+            <div class="tile-port">
+              <span>端口</span>
+              <input type="text" class="port-in" data-port="arpt" value="" placeholder="留空则随机端口" />
+            </div>
+          </div>
+          <div class="tile" data-tile="sspt">
+            <label class="tile-head">
+              <input type="checkbox" data-proto="sspt" />
+              <span class="tile-meta">
+                <span class="tile-name">Shadowsocks-2022</span>
+                <span class="tile-sub"><span class="key">sspt</span> · sing-box</span>
+              </span>
+            </label>
+            <div class="tile-port">
+              <span>端口</span>
+              <input type="text" class="port-in" data-port="sspt" value="" placeholder="留空则随机端口" />
+            </div>
+          </div>
+          <div class="tile" data-tile="sopt">
+            <label class="tile-head">
+              <input type="checkbox" data-proto="sopt" />
+              <span class="tile-meta">
+                <span class="tile-name">Socks5</span>
+                <span class="tile-sub"><span class="key">sopt</span> · sing-box</span>
+              </span>
+            </label>
+            <div class="tile-port">
+              <span>端口</span>
+              <input type="text" class="port-in" data-port="sopt" value="" placeholder="留空则随机端口（默认仅 127.0.0.1）" />
+            </div>
+          </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>核心参数与 15 种 WARP 出站组合</h2>
+          <p class="desc">敏感参数建议留在命令行中临时传入，勿写入公开代码。</p>
+          <div class="fields-2">
+            <div class="field span-2">
+              <label for="f-uuid"><span>UUID 密码</span><span class="key">uuid</span></label>
+              <input id="f-uuid" class="input" value="" placeholder="留空则部署时在 VPS 本地随机生成" />
+            </div>
+            <div class="field">
+              <label for="f-warp"><span>套 WARP-IP 出站</span><span class="key">warp</span></label>
+              <select id="f-warp" class="select">
+            <option value="">默认 服务器本地IP出站</option>
+            <option value="s" selected>1. Sing-box WARP 双栈 / Xray 本地</option>
+            <option value="s4">2. Sing-box WARP IPv4 / Xray 本地</option>
+            <option value="s6">3. Sing-box WARP IPv6 / Xray 本地</option>
+            <option value="x">4. Sing-box 本地 / Xray WARP 双栈</option>
+            <option value="x4">5. Sing-box 本地 / Xray WARP IPv4</option>
+            <option value="x6">6. Sing-box 本地 / Xray WARP IPv6</option>
+            <option value="sx">7. 双核均走 WARP 双栈 (IPv4+IPv6)</option>
+            <option value="s4x4">8. Sing-box IPv4 / Xray IPv4</option>
+            <option value="s6x6">9. Sing-box IPv6 / Xray IPv6</option>
+            <option value="s4x6">10. Sing-box IPv4 / Xray IPv6</option>
+            <option value="s6x4">11. Sing-box IPv6 / Xray IPv4</option>
+            <option value="s4x">12. Sing-box IPv4 / Xray 双栈</option>
+            <option value="s6x">13. Sing-box IPv6 / Xray 双栈</option>
+            <option value="sx4">14. Sing-box 双栈 / Xray IPv4</option>
+            <option value="sx6">15. Sing-box 双栈 / Xray IPv6</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="f-name"><span>节点名称前缀</span><span class="key">name</span></label>
+              <input id="f-name" class="input" value="private-vps" placeholder="留空则默认协议名前缀" />
+            </div>
+            <div class="field">
+              <label for="f-reym"><span>Reality 伪装域名</span><span class="key">reym</span></label>
+              <input id="f-reym" class="input" value="www.microsoft.com" placeholder="www.microsoft.com" />
+            </div>
+            <div class="field">
+              <label for="f-hyjpt"><span>Hysteria2 端口跳跃</span><span class="key">hyjpt</span></label>
+              <input id="f-hyjpt" class="input" value="24500-24550" placeholder="例：24500:24550 25000" />
+            </div>
+            <div class="field">
+              <label for="f-cdnym"><span>CF 解析 IP 的域名</span><span class="key">cdnym</span></label>
+              <input id="f-cdnym" class="input" value="" placeholder="回源 CDN 时可选" />
+            </div>
+            <div class="field">
+              <label for="f-cfip"><span>优选 IP / 域名</span><span class="key">cfip</span></label>
+              <input id="f-cfip" class="input" value="www.visa.com.sg" placeholder="www.visa.com.sg" />
+            </div>
+            <div class="field">
+              <label for="f-ippz"><span>IPv4/IPv6 配置导出</span><span class="key">ippz</span></label>
+              <select id="f-ippz" class="select">
+                <option value="auto" selected>默认 自动</option>
+                <option value="ipv4">优先 IPv4</option>
+                <option value="ipv6">优先 IPv6</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="f-oap"><span>开放所有系统端口</span><span class="key">oap</span></label>
+              <select id="f-oap" class="select">
+                <option value="no" selected>默认 关闭</option>
+                <option value="yes">开启（注意防火墙安全）</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="sub-pair">
+          <div class="card">
+            <h2>聚合订阅链接</h2>
+            <p class="desc">Clash / Mihomo / sing-box 本地回环订阅。</p>
+            <div style="display:flex;flex-direction:column;gap:11px">
+              <div class="field">
+                <label for="f-sub"><span>启用订阅</span><span class="key">sub</span></label>
+                <select id="f-sub" class="select">
+                  <option value="no">关闭（仅显示单节点分享链接）</option>
+                  <option value="yes" selected>开启本地订阅（127.0.0.1 回环）</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="f-subid"><span>订阅路径密码</span><span class="key">subid</span></label>
+                <input id="f-subid" class="input" value="my-sub-token" placeholder="留空则默认 UUID" />
+              </div>
+              <div class="field">
+                <label for="f-subpt"><span>订阅端口</span><span class="key">subpt</span></label>
+                <input id="f-subpt" class="input" value="18080" placeholder="18080" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>Argo 临时 / 固定隧道</h2>
+            <p class="desc">支持 TCP 与 QUIC 模式回源本地 WS/XHTTP。</p>
+            <div style="display:flex;flex-direction:column;gap:11px">
+              <div class="field">
+                <label for="f-agqc"><span>传输模式</span><span class="key">agqc</span></label>
+                <select id="f-agqc" class="select">
+                  <option value="http2" selected>TCP 模式(默认)</option>
+                  <option value="quic">QUIC 模式</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="f-argo-mode"><span>隧道开关</span><span class="key">argo</span></label>
+                <select id="f-argo-mode" class="select">
+                  <option value="off">关闭</option>
+                  <option value="temp">临时隧道（TryCloudflare）</option>
+                  <option value="fixed" selected>固定隧道（域名 + Token）</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="f-argo-target"><span>回源协议</span><span class="key">target</span></label>
+                <select id="f-argo-target" class="select">
+                  <option value="vmpt" selected>vmpt（VMess-WS）</option>
+                  <option value="vwpt">vwpt（VLESS-WS）</option>
+                  <option value="vxpt">vxpt（VLESS-XHTTP）</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="f-agn"><span>固定隧道域名</span><span class="key">agn</span></label>
+                <input id="f-agn" class="input" value="argo.example.com" placeholder="Zero Trust 已绑定子域名" />
+              </div>
+              <div class="field">
+                <label for="f-agk"><span>固定隧道 Token</span><span class="key">agk</span></label>
+                <input id="f-agk" class="input" value="" placeholder="建议在 SSH 中临时传入" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="console">
+        <div class="console-top">
+          <h2>SSH 一键命令终端</h2>
+          <div class="radios">
+            <label><input type="radio" name="tool" value="curl" checked />curl</label>
+            <label><input type="radio" name="tool" value="wget" />wget</label>
+          </div>
+        </div>
+        <p class="console-desc">复制下方命令在服务器 SSH 回车一次即可；保存后粘贴回此处可自动回填全部参数。</p>
+        <textarea id="cmd-out" spellcheck="false"></textarea>
+        <div class="actions">
+          <button id="btn-copy" class="btn btn-primary">复制命令</button>
+          <button id="btn-reset" class="btn">重置</button>
+        </div>
+
+        <div class="quick-wrap">
+          <p class="quick-title">已安装后的快捷管理命令</p>
+          <div class="quick-grid">
+            <button class="quick-btn" data-quick="list"><span>节点列表</span><span class="code">list</span></button>
+            <button class="quick-btn" data-quick="del"><span>卸载清理</span><span class="code">del</span></button>
+            <button class="quick-btn" data-quick="upx"><span>升级 Xray</span><span class="code">upx</span></button>
+            <button class="quick-btn" data-quick="ups"><span>升级 sing-box</span><span class="code">ups</span></button>
+            <button class="quick-btn" data-quick="upa"><span>升级 Argo</span><span class="code">upa</span></button>
+            <button class="quick-btn" data-quick="res"><span>重启服务</span><span class="code">res</span></button>
+            <button class="quick-btn full" data-quick="rep"><span>按当前变量重新应用并更新</span><span class="code">rep</span></button>
+          </div>
+        </div>
+
+        <div class="foot">
+          <div>GitHub 仓库：<a href="https://github.com/your-name/private-argosbx" target="_blank" rel="noopener noreferrer">https://github.com/your-name/private-argosbx</a></div>
+          <div>运行前可先核对仓库内 <code>manifest.sha256</code>，全部内核均来自官方 Release。</div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script>
+    (function () {
+      const SCRIPT_URL = "https://raw.githubusercontent.com/your-name/private-argosbx/main/argosbx.sh";
+      const CMD_ALIAS = "asbx";
+      const PROTO_KEYS = ['vlpt','xhpt','vxpt','vwpt','xupt','xcpt','vmpt','hypt','tupt','anpt','snpt','nvpt','arpt','sspt','sopt'];
+      const out = document.getElementById('cmd-out');
+      const toastEl = document.getElementById('toast');
+      let toastTimer;
+
+      function toast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2000);
+      }
+
+      function getTool() {
+        const el = document.querySelector('input[name="tool"]:checked');
+        return el ? el.value : 'curl';
+      }
+
+      function syncTiles() {
+        PROTO_KEYS.forEach((k) => {
+          const chk = document.querySelector('[data-proto="' + k + '"]');
+          const tile = document.querySelector('[data-tile="' + k + '"]');
+          if (chk && tile) tile.classList.toggle('is-on', chk.checked);
+        });
+      }
+
+      function buildCmd(suffix) {
+        const vars = [];
+        PROTO_KEYS.forEach((k) => {
+          const chk = document.querySelector('[data-proto="' + k + '"]');
+          const inp = document.querySelector('[data-port="' + k + '"]');
+          if (chk && chk.checked) vars.push(k + '="' + (inp.value.trim() || '') + '"');
+        });
+        const g = (id) => document.getElementById(id).value.trim();
+        if (g('f-uuid')) vars.push('uuid="' + g('f-uuid') + '"');
+        if (g('f-reym') && g('f-reym') !== 'www.microsoft.com') vars.push('reym="' + g('f-reym') + '"');
+        if (g('f-hyjpt')) vars.push('hyjpt="' + g('f-hyjpt') + '"');
+        if (g('f-cdnym')) vars.push('cdnym="' + g('f-cdnym') + '"');
+        if (g('f-cfip') && g('f-cfip') !== 'www.visa.com.sg') vars.push('cfip="' + g('f-cfip') + '"');
+        if (g('f-warp')) vars.push('warp="' + g('f-warp') + '"');
+        if (g('f-ippz') !== 'auto') vars.push('ippz="' + g('f-ippz') + '"');
+        if (g('f-oap') === 'yes') vars.push('oap="yes"');
+        if (g('f-name')) vars.push('name="' + g('f-name') + '"');
+        if (g('f-sub') === 'yes') {
+          vars.push('sub="yes"');
+          if (g('f-subid')) vars.push('subid="' + g('f-subid') + '"');
+          if (g('f-subpt')) vars.push('subpt="' + g('f-subpt') + '"');
+        }
+        const argoMode = g('f-argo-mode');
+        if (argoMode !== 'off') {
+          vars.push('argo="' + g('f-argo-target') + '"');
+          vars.push('argo_mode="' + argoMode + '"');
+          if (g('f-agqc') === 'quic') vars.push('agqc="quic"');
+          if (argoMode === 'fixed') {
+            if (g('f-agn')) vars.push('agn="' + g('f-agn') + '"');
+            if (g('f-agk')) vars.push('agk="' + g('f-agk') + '"');
+          }
+        }
+        const prefix = vars.length ? vars.join(' ') + ' ' : '';
+        const tail = suffix ? ' ' + suffix : '';
+        if (getTool() === 'wget') {
+          return prefix + 'bash <(wget -qO- --https-only --secure-protocol=TLSv1_2 ' + SCRIPT_URL + ')' + tail;
+        }
+        return prefix + "bash <(curl -fsSL --proto '=https' --tlsv1.2 " + SCRIPT_URL + ')' + tail;
+      }
+
+      function render() { syncTiles(); out.value = buildCmd(''); }
+
+      function parseBack(text) {
+        const re = /\b([a-zA-Z_][a-zA-Z0-9_]*)=(?:"([^"]*)"|'([^']*)'|([^\s;|&)]+))/g;
+        const pairs = [];
+        let m;
+        while ((m = re.exec(text)) !== null) pairs.push([m[1].toLowerCase(), m[2] ?? m[3] ?? m[4] ?? '']);
+        if (!pairs.length) return;
+        const hasProto = pairs.some(([k]) => PROTO_KEYS.includes(k));
+        if (hasProto) {
+          PROTO_KEYS.forEach((k) => {
+            document.querySelector('[data-proto="' + k + '"]').checked = false;
+          });
+        }
+        pairs.forEach(([k, v]) => {
+          if (PROTO_KEYS.includes(k)) {
+            document.querySelector('[data-proto="' + k + '"]').checked = true;
+            document.querySelector('[data-port="' + k + '"]').value = v;
+          } else if (document.getElementById('f-' + k)) {
+            document.getElementById('f-' + k).value = v;
+          } else if (k === 'name') {
+            document.getElementById('f-name').value = v;
+          } else if (k === 'argo_mode') {
+            document.getElementById('f-argo-mode').value = v;
+          } else if (k === 'argo' && ['vmpt','vwpt','vxpt'].includes(v)) {
+            document.getElementById('f-argo-target').value = v;
+          }
+        });
+        syncTiles();
+        toast('已反向解析粘贴的命令参数');
+      }
+
+      document.querySelectorAll('input, select').forEach((el) => {
+        if (el.id === 'cmd-out') return;
+        el.addEventListener('change', render);
+        el.addEventListener('input', render);
+      });
+
+      out.addEventListener('paste', () => {
+        setTimeout(() => parseBack(out.value), 10);
+      });
+
+      document.querySelectorAll('[data-quick]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const act = btn.getAttribute('data-quick');
+          const cmd = act === 'rep' ? buildCmd('rep') : CMD_ALIAS + ' ' + act;
+          out.value = cmd;
+          try { await navigator.clipboard.writeText(cmd); } catch {}
+          toast('已复制快捷命令：' + (act === 'rep' ? 'rep 更新命令' : cmd));
+        });
+      });
+
+      document.getElementById('btn-copy').addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(out.value);
+          toast('已复制一键 SSH 命令');
+        } catch {
+          out.select();
+          document.execCommand('copy');
+          toast('已复制一键 SSH 命令');
+        }
+      });
+
+      document.getElementById('btn-reset').addEventListener('click', () => {
+        window.location.reload();
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
