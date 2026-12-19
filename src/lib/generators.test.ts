@@ -275,6 +275,8 @@ test('DEFAULT_CONFIG starts completely blank and generated files use dark theme 
   assert.equal(/\bchecked\s*\/>/.test(html.replace(/name="tool"[^>]*>/g, '')), false);
   const robots = files.find((f) => f.path === 'robots.txt')!.content;
   assert.ok(robots.includes('Disallow: /'));
+  const readme = files.find((f) => f.path === 'README.md')!.content;
+  assert.ok(readme.includes('https://amydog33.github.io/amydog1/'));
 
   const sh = files.find((f) => f.path === 'netbox.sh')!.content;
   assert.equal(sh.includes('vlpt:-443'), false);

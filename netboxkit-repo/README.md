@@ -2,6 +2,11 @@
 
 本仓库提供完整的多核代理与隧道部署套件（**6 种 Xray 协议 + 9 种 sing-box 协议 + 15 种 WARP 出站组合 + Cloudflare Argo 临时/固定隧道 + 本地订阅 + 独立一键快捷网站 `index.html`**），但所有仓库地址、更新源、Workers 与容器镜像均完全由你自己控制，零第三方作者依赖。
 
+## 在线快捷面板
+
+- 面板地址：`https://amydog33.github.io/amydog1/`
+- 防扫描说明：已启用 `robots.txt`（`Disallow: /`）、`.nojekyll` 与 `noindex, nofollow` 元标签，且页面源码不含任何 VPS IP、UUID 或密钥。
+
 ## 当前配置摘要
 
 - 暂未启用入站协议
@@ -28,7 +33,7 @@ nbk del    # 安全卸载并清理
 
 ## 托管你自己的独立一键快捷网站
 
-将本仓库推送至 GitHub 后，在仓库 **Settings → Pages** 选择 `main` 分支根目录，即可发布属于你自己的 `index.html` 一键命令生成器快捷站（完全替代第三方网页生成器）。
+将本仓库推送至 GitHub 后，在仓库 **Settings → Pages** 选择 `main` 分支根目录，即可通过上方 `https://amydog33.github.io/amydog1/` 发布属于你自己的 `index.html` 一键命令生成器快捷站。
 
 ## Docker Compose 部署
 
