@@ -1,4 +1,4 @@
-import { ALL_PROTOCOL_KEYS, type ArgoSbxConfig } from '../types/argosbx.ts';
+import { ALL_PROTOCOL_KEYS, type NetBoxKitConfig } from '../types/netboxkit.ts';
 
 const K = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -212,7 +212,7 @@ export function validatePortRange(range: string): boolean {
   return true;
 }
 
-export function findDuplicatePorts(config: ArgoSbxConfig): number[] {
+export function findDuplicatePorts(config: NetBoxKitConfig): number[] {
   const active: number[] = [];
   for (const k of ALL_PROTOCOL_KEYS) {
     if (config[k].enabled && validatePort(config[k].port)) {
@@ -231,7 +231,7 @@ export function findDuplicatePorts(config: ArgoSbxConfig): number[] {
   return Array.from(dupes);
 }
 
-export function validateConfig(config: ArgoSbxConfig): Record<string, string> {
+export function validateConfig(config: NetBoxKitConfig): Record<string, string> {
   const errors: Record<string, string> = {};
 
   if (!config.repoUrl.trim()) {

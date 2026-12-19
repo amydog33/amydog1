@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { Check, Copy, Download } from 'lucide-react';
 import { buildOneClickCommand } from '../lib/commandBuilder';
 import { normalizeRepoRawBase } from '../lib/crypto';
-import type { ArgoSbxConfig } from '../types/argosbx';
+import type { NetBoxKitConfig } from '../types/netboxkit';
 
 interface DeployGuideViewProps {
-  config: ArgoSbxConfig;
+  config: NetBoxKitConfig;
   onDownloadZip: () => void;
   onInspectFile: (path: string) => void;
 }
@@ -60,7 +60,7 @@ export function DeployGuideView({
 }: DeployGuideViewProps) {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const rawBase = normalizeRepoRawBase(config.repoUrl, config.repoBranch);
-  const alias = config.commandAlias.trim() || 'asbx';
+  const alias = config.commandAlias.trim() || 'nbk';
   const oneClickCmd = buildOneClickCommand(config);
 
   const handleCopy = async (id: string, text: string) => {
@@ -73,9 +73,9 @@ export function DeployGuideView({
     }
   };
 
-  const pushCommands = `unzip private-argosbx-kit.zip -d private-argosbx
-cd private-argosbx
-chmod +x argosbx.sh scripts/update-upstream-hashes.sh
+  const pushCommands = `unzip netboxkit-bundle.zip -d netboxkit
+cd netboxkit
+chmod +x netbox.sh scripts/update-upstream-hashes.sh
 
 # 在可信本地机器计算四核官方 Release 的真实 SHA-256（可选但强烈推荐）
 ./scripts/update-upstream-hashes.sh
@@ -83,7 +83,7 @@ chmod +x argosbx.sh scripts/update-upstream-hashes.sh
 # 推送至你的私有仓库（自动触发 GitHub Actions 安全门禁）
 git init -b ${config.repoBranch.trim() || 'main'}
 git add .
-git commit -m "init: self-controlled ArgoSBX toolkit"
+git commit -m "init: self-controlled NetBoxKit toolkit"
 git remote add origin ${config.repoUrl.trim()}.git
 git push -u origin ${config.repoBranch.trim() || 'main'}`;
 
@@ -91,14 +91,14 @@ git push -u origin ${config.repoBranch.trim() || 'main'}`;
 ${oneClickCmd}
 
 # 方式 B：先核对 manifest.sha256 再安装（推荐生产 VPS）
-mkdir -p ~/private-argosbx && cd ~/private-argosbx
+mkdir -p ~/netboxkit && cd ~/netboxkit
 curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \\
-  -o argosbx.sh "${rawBase}/argosbx.sh"
+  -o netbox.sh "${rawBase}/netbox.sh"
 curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \\
   -o manifest.sha256 "${rawBase}/manifest.sha256"
-grep '  argosbx\\.sh$' manifest.sha256 | sha256sum -c -
-chmod +x argosbx.sh
-sudo bash argosbx.sh install
+grep '  netbox\\.sh$' manifest.sha256 | sha256sum -c -
+chmod +x netbox.sh
+sudo bash netbox.sh install
 
 # 安装完成后可用的 7 个快捷命令：
 ${alias} list   # 查看节点与运行状态
@@ -108,7 +108,7 @@ ${alias} upa    # 升级 cloudflared
 ${alias} res    # 重启全部服务
 ${alias} del    # 安全卸载`;
 
-  const dockerCommands = `cd private-argosbx
+  const dockerCommands = `cd netboxkit
 cp env.example .env
 # 编辑 .env 填入你的 Tunnel Token（如有），随后用官方镜像启动：
 docker compose --env-file .env up -d
@@ -120,7 +120,7 @@ docker compose ps`;
         <div className="flex flex-col gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              私有化 ArgoSBX 部署指南
+              NetBoxKit 部署指南
             </h1>
             <p className="mt-1.5 text-sm text-slate-600">
               以下命令已按你的自控仓库 <span className="font-mono text-slate-900">{config.repoUrl}</span> 与当前启用协议实时生成。
@@ -158,7 +158,7 @@ docker compose ps`;
               02. VPS 部署：先核对 SHA-256 再安装
             </h2>
             <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
-              保留 <code className="rounded bg-slate-200/70 px-1.5 py-0.5 font-mono text-xs">argosbx</code> 风格的环境变量非交互体验，但 UUID、Reality x25519 密钥对、SS-2022 密钥和 EC 证书全部在你的 VPS 本地现场生成。
+              保留 <code className="rounded bg-slate-200/70 px-1.5 py-0.5 font-mono text-xs">netboxkit</code> 风格的环境变量非交互体验，但 UUID、Reality x25519 密钥对、SS-2022 密钥和 EC 证书全部在你的 VPS 本地现场生成。
             </p>
             <CommandBlock
               id="vps"
@@ -189,10 +189,10 @@ docker compose ps`;
             <h2 className="text-base font-semibold text-slate-900">核心文件速查</h2>
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
               {[
-                { path: 'index.html', desc: '可独立托管的私有 ArgoSBX 一键快捷网站' },
-                { path: 'argosbx.sh', desc: '15 协议 / 15 种 WARP 组合 / 7 快捷命令主脚本' },
-                { path: 'sap.sh', desc: 'PaaS 基础 Argo 隧道部署脚本' },
-                { path: 'sapsbxh.sh', desc: '双核 + Argo + 订阅 PaaS 脚本' },
+                { path: 'index.html', desc: '可独立托管的私有 NetBoxKit 一键快捷网站' },
+                { path: 'netbox.sh', desc: '15 协议 / 15 种 WARP 组合 / 7 快捷命令主脚本' },
+                { path: 'paas.sh', desc: 'PaaS 基础 Argo 隧道部署脚本' },
+                { path: 'paasnbh.sh', desc: '双核 + Argo + 订阅 PaaS 脚本' },
                 { path: 'container/nodejs/start.sh', desc: 'Node.js 容器平台启动入口' },
                 { path: '_worker.js', desc: 'Cloudflare Workers 自控反向代理模板' },
                 { path: 'xray/config.json', desc: '6 个 Xray 协议与 WARP WireGuard 出站' },

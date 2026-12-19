@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { generateAllFiles } from './src/lib/generators.ts';
-import { DEFAULT_CONFIG } from './src/types/argosbx.ts';
+import { DEFAULT_CONFIG } from './src/types/netboxkit.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -31,12 +31,12 @@ function getMimeType(filePath: string): string {
 }
 
 const DIRECT_FILE_ROUTES = new Map<string, string>([
-  ['/argosbx.sh', 'argosbx.sh'],
-  ['/raw/argosbx.sh', 'argosbx.sh'],
-  ['/sap.sh', 'sap.sh'],
-  ['/saph.sh', 'saph.sh'],
-  ['/sapsbx.sh', 'sapsbx.sh'],
-  ['/sapsbxh.sh', 'sapsbxh.sh'],
+  ['/netbox.sh', 'netbox.sh'],
+  ['/raw/netbox.sh', 'netbox.sh'],
+  ['/paas.sh', 'paas.sh'],
+  ['/paash.sh', 'paash.sh'],
+  ['/paasnb.sh', 'paasnb.sh'],
+  ['/paasnbh.sh', 'paasnbh.sh'],
   ['/container/nodejs/start.sh', 'container/nodejs/start.sh'],
   ['/scripts/update-upstream-hashes.sh', 'scripts/update-upstream-hashes.sh'],
   ['/_worker.js', '_worker.js'],
@@ -49,7 +49,7 @@ const DIRECT_FILE_ROUTES = new Map<string, string>([
   ['/Dockerfile', 'Dockerfile'],
   ['/sub-links.txt', 'sub-links.txt'],
   ['/manifest.sha256', 'manifest.sha256'],
-  ['/SAP.md', 'SAP.md'],
+  ['/PAAS.md', 'PAAS.md'],
   ['/LICENSE', 'LICENSE'],
   ['/README.md', 'README.md'],
   ['/shortcut', 'index.html'],
@@ -60,7 +60,7 @@ async function startServer() {
   const app = express();
   app.set('trust proxy', true);
 
-  // Directly serve all self-contained ArgoSBX scripts and configs so one-click SSH commands work without GitHub setup
+  // Directly serve all self-contained NetBoxKit scripts and configs so one-click SSH commands work without GitHub setup
   app.get(Array.from(DIRECT_FILE_ROUTES.keys()), (req, res) => {
     const targetPath = DIRECT_FILE_ROUTES.get(req.path);
     if (!targetPath) {
@@ -115,7 +115,7 @@ async function startServer() {
   }
 
   app.listen(port, '0.0.0.0', () => {
-    console.log(`Private ArgoSBX server listening on http://0.0.0.0:${port}`);
+    console.log(`NetBoxKit server listening on http://0.0.0.0:${port}`);
   });
 }
 

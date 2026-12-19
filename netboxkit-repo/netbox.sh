@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Private ArgoSBX - 1:1 复刻 ArgoSBX 的完全自控 Xray + sing-box + Cloudflare Argo + 15种WARP组合脚本
-# 自控仓库: https://github.com/your-name/private-argosbx
+# NetBoxKit - 自控 Xray + sing-box + Cloudflare Argo + 15种WARP组合脚本
+# 自控仓库: https://github.com/your-name/netboxkit
 # 分支/标签: main
 # 支持快捷子命令: list | del | upx | ups | upa | res | rep | install | status
 # 原则：严格 TLS 1.2+、固定官方 Release 版本、SHA-256 校验、零第三方个人域名
@@ -8,10 +8,10 @@
 set -euo pipefail
 IFS=$'\n\t'
 
-# ---------- 默认变量（支持通过环境变量覆盖，与 argosbx 一键命令完全兼容） ----------
-readonly REPO_URL="https://github.com/your-name/private-argosbx"
-readonly REPO_RAW_BASE="${REPO_RAW_BASE:-https://raw.githubusercontent.com/your-name/private-argosbx/main}"
-readonly CMD_ALIAS="asbx"
+# ---------- 默认变量（支持通过环境变量覆盖，与 netboxkit 一键命令开箱即用） ----------
+readonly REPO_URL="https://github.com/your-name/netboxkit"
+readonly REPO_RAW_BASE="${REPO_RAW_BASE:-https://raw.githubusercontent.com/your-name/netboxkit/main}"
+readonly CMD_ALIAS="nbk"
 
 readonly XRAY_VERSION="${XRAY_VERSION:-v26.10.31}"
 readonly SINGBOX_VERSION="${SINGBOX_VERSION:-v1.13.0}"
@@ -64,7 +64,7 @@ WARP_MODE="${warp:-s}"
 WARP_ENDPOINT="${WARP_ENDPOINT:-engage.cloudflareclient.com:2408}"
 WARP_MTU="${WARP_MTU:-1280}"
 
-readonly APP_DIR="/etc/private-argosbx"
+readonly APP_DIR="/etc/netboxkit"
 readonly BIN_DIR="/usr/local/bin"
 readonly HASH_FILE="${APP_DIR}/upstream-hashes.env"
 
@@ -283,7 +283,7 @@ build_local_configs_and_links() {
 import base64, json, os, re, urllib.parse
 
 env = os.environ.get
-app_dir = env("APP_DIR", "/etc/private-argosbx")
+app_dir = env("APP_DIR", "/etc/netboxkit")
 uuid = env("UUID", "")
 reym = env("REYM", "www.microsoft.com") or "www.microsoft.com"
 sid = env("SHORT_ID", "a1b2c3d4") or "a1b2c3d4"
@@ -488,9 +488,9 @@ open_firewall_if_requested() {
 install_services() {
   command -v systemctl >/dev/null 2>&1 || { c_warn "未检测到 systemd，请手动启动内核进程。"; return 0; }
 
-  cat > /etc/systemd/system/private-argosbx-xray.service <<EOF
+  cat > /etc/systemd/system/netboxkit-xray.service <<EOF
 [Unit]
-Description=Private ArgoSBX Xray-core
+Description=NetBoxKit Xray-core
 After=network-online.target
 Wants=network-online.target
 
@@ -507,9 +507,9 @@ ReadOnlyPaths=${APP_DIR}
 WantedBy=multi-user.target
 EOF
 
-  cat > /etc/systemd/system/private-argosbx-singbox.service <<EOF
+  cat > /etc/systemd/system/netboxkit-singbox.service <<EOF
 [Unit]
-Description=Private ArgoSBX sing-box
+Description=NetBoxKit sing-box
 After=network-online.target
 Wants=network-online.target
 
@@ -527,7 +527,7 @@ WantedBy=multi-user.target
 EOF
 
   systemctl daemon-reload
-  systemctl enable --now private-argosbx-xray.service private-argosbx-singbox.service
+  systemctl enable --now netboxkit-xray.service netboxkit-singbox.service
 
   if [[ "${ARGO_MODE}" != "off" ]]; then
     local target_port="${VMPT:-8003}"
@@ -544,9 +544,9 @@ EOF
       cf_cmd="${BIN_DIR}/cloudflared tunnel run --no-autoupdate --protocol ${ARGO_PROTO}"
     fi
 
-    cat > /etc/systemd/system/private-argosbx-argo.service <<EOF
+    cat > /etc/systemd/system/netboxkit-argo.service <<EOF
 [Unit]
-Description=Private ArgoSBX Cloudflare Tunnel
+Description=NetBoxKit Cloudflare Tunnel
 After=network-online.target
 Wants=network-online.target
 
@@ -562,13 +562,13 @@ NoNewPrivileges=true
 WantedBy=multi-user.target
 EOF
     systemctl daemon-reload
-    systemctl enable --now private-argosbx-argo.service
+    systemctl enable --now netboxkit-argo.service
   fi
 
   if [[ "${SUB_ENABLED}" == "yes" ]]; then
-    cat > /etc/systemd/system/private-argosbx-sub.service <<EOF
+    cat > /etc/systemd/system/netboxkit-sub.service <<EOF
 [Unit]
-Description=Private ArgoSBX Local Subscription HTTP
+Description=NetBoxKit Local Subscription HTTP
 After=network-online.target
 
 [Service]
@@ -583,26 +583,26 @@ WantedBy=multi-user.target
 EOF
     mkdir -p "${APP_DIR}/sub/${SUB_ID}"
     systemctl daemon-reload
-    systemctl enable --now private-argosbx-sub.service
+    systemctl enable --now netboxkit-sub.service
     c_ok "本地订阅服务仅监听 127.0.0.1:${SUB_PORT}/${SUB_ID}/"
   fi
 }
 
 restart_services() {
   if command -v systemctl >/dev/null 2>&1; then
-    for svc in private-argosbx-xray private-argosbx-singbox private-argosbx-argo private-argosbx-sub; do
+    for svc in netboxkit-xray netboxkit-singbox netboxkit-argo netboxkit-sub; do
       systemctl list-unit-files "${svc}.service" >/dev/null 2>&1 && systemctl restart "${svc}.service" 2>/dev/null || true
     done
-    c_ok "已重启全部 Private ArgoSBX 服务"
+    c_ok "已重启全部 NetBoxKit 服务"
   fi
 }
 
 show_nodes_and_status() {
   echo "========================================"
-  echo "Private ArgoSBX 节点与状态 (${CMD_ALIAS})"
+  echo "NetBoxKit 节点与状态 (${CMD_ALIAS})"
   echo "WARP 组合: ${WARP_MODE:-local-direct}"
   echo "========================================"
-  for svc in private-argosbx-xray private-argosbx-singbox private-argosbx-argo private-argosbx-sub; do
+  for svc in netboxkit-xray netboxkit-singbox netboxkit-argo netboxkit-sub; do
     if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files "${svc}.service" >/dev/null 2>&1; then
       systemctl is-active --quiet "${svc}.service" && echo "${svc}: 运行中" || echo "${svc}: 未运行"
     fi
@@ -620,7 +620,7 @@ uninstall_all() {
   read -r -p "确认停止全部服务并删除 ${APP_DIR}？输入 yes 确认: " ok
   [[ "${ok}" == "yes" ]] || { c_info "已取消卸载。"; return 0; }
   if command -v systemctl >/dev/null 2>&1; then
-    for svc in private-argosbx-xray private-argosbx-singbox private-argosbx-argo private-argosbx-sub; do
+    for svc in netboxkit-xray netboxkit-singbox netboxkit-argo netboxkit-sub; do
       systemctl disable --now "${svc}.service" 2>/dev/null || true
       rm -f "/etc/systemd/system/${svc}.service"
     done
@@ -635,7 +635,7 @@ install_shortcut() {
   if [[ -f "$0" && "$0" != "${BIN_DIR}/${CMD_ALIAS}" && "$0" != /dev/fd/* ]]; then
     install -m 0755 "$0" "${BIN_DIR}/${CMD_ALIAS}"
   elif [[ ! -x "${BIN_DIR}/${CMD_ALIAS}" && -n "${REPO_RAW_BASE:-}" ]]; then
-    secure_fetch "${REPO_RAW_BASE}/argosbx.sh" "${BIN_DIR}/${CMD_ALIAS}" 2>/dev/null && chmod 0755 "${BIN_DIR}/${CMD_ALIAS}" || true
+    secure_fetch "${REPO_RAW_BASE}/netbox.sh" "${BIN_DIR}/${CMD_ALIAS}" 2>/dev/null && chmod 0755 "${BIN_DIR}/${CMD_ALIAS}" || true
   fi
 }
 
@@ -656,7 +656,7 @@ run_install_flow() {
 show_menu() {
   cat <<EOF
 ========================================
-  Private ArgoSBX 管理台 (${CMD_ALIAS})
+  NetBoxKit 管理台 (${CMD_ALIAS})
   自控仓库: ${REPO_URL}
 ========================================
   list) 查看节点与服务状态

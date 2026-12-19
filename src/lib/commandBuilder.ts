@@ -1,12 +1,12 @@
 import {
   ALL_PROTOCOL_KEYS,
   WARP_COMBO_OPTIONS,
-  type ArgoSbxConfig,
+  type NetBoxKitConfig,
   type ArgoTarget,
   type CommandTool,
   type ProtocolKey,
   type WarpComboMode,
-} from '../types/argosbx';
+} from '../types/netboxkit';
 import { normalizeRepoRawBase, validatePort } from './crypto';
 
 export type QuickAction = 'list' | 'del' | 'upx' | 'ups' | 'upa' | 'res' | 'rep';
@@ -23,11 +23,11 @@ export const QUICK_ACTIONS: QuickActionMeta[] = [
   { id: 'upx', label: '升级Xray内核：upx', hint: '拉取并校验 Xray-core 官方二进制' },
   { id: 'ups', label: '升级Singbox内核：ups', hint: '拉取并校验 sing-box 官方二进制' },
   { id: 'upa', label: '升级Argo内核：upa', hint: '拉取并校验 cloudflared 官方二进制' },
-  { id: 'res', label: '重启脚本命令：res', hint: '重启全部 ArgoSBX 服务' },
+  { id: 'res', label: '重启脚本命令：res', hint: '重启全部 NetBoxKit 服务' },
   { id: 'rep', label: '调整并更新脚本（注：所有变量设置完成后再点击）：rep', hint: '按当前变量重新应用配置并重启' },
 ];
 
-export function collectEnvAssignments(config: ArgoSbxConfig): string[] {
+export function collectEnvAssignments(config: NetBoxKitConfig): string[] {
   const vars: string[] = [];
 
   for (const key of ALL_PROTOCOL_KEYS) {
@@ -74,7 +74,7 @@ export function collectEnvAssignments(config: ArgoSbxConfig): string[] {
 }
 
 export function isPlaceholderRepoUrl(repoUrl: string): boolean {
-  return /your-name\/private-argosbx|example\.com/i.test(repoUrl.trim());
+  return /your-name\/private-netboxkit|example\.com/i.test(repoUrl.trim());
 }
 
 export function isGitHostUrl(repoUrl: string): boolean {
@@ -92,17 +92,17 @@ export function isGitHostUrl(repoUrl: string): boolean {
 
 export function resolveScriptUrl(repoUrl: string, branch: string, directOrigin?: string): string {
   if (directOrigin) {
-    return `${directOrigin.replace(/\/+$/, '')}/argosbx.sh`;
+    return `${directOrigin.replace(/\/+$/, '')}/netbox.sh`;
   }
   const trimmed = repoUrl.trim().replace(/\/+$/, '');
   if (!isGitHostUrl(trimmed)) {
-    return `${trimmed}/argosbx.sh`;
+    return `${trimmed}/netbox.sh`;
   }
-  return `${normalizeRepoRawBase(trimmed, branch)}/argosbx.sh`;
+  return `${normalizeRepoRawBase(trimmed, branch)}/netbox.sh`;
 }
 
 export function buildOneClickCommand(
-  config: ArgoSbxConfig,
+  config: NetBoxKitConfig,
   action: '' | 'rep' = '',
   directOrigin?: string,
 ): string {
@@ -121,31 +121,31 @@ export function buildOneClickCommand(
 }
 
 export function buildQuickActionCommand(
-  config: ArgoSbxConfig,
+  config: NetBoxKitConfig,
   action: QuickAction,
   directOrigin?: string,
 ): string {
   if (action === 'rep') {
     return buildOneClickCommand(config, 'rep', directOrigin);
   }
-  const alias = config.commandAlias.trim() || 'asbx';
+  const alias = config.commandAlias.trim() || 'nbk';
   return `${alias} ${action}`;
 }
 
 const VALID_WARP_VALUES = new Set<string>(WARP_COMBO_OPTIONS.map((o) => o.value));
 
 /**
- * 反向解析粘贴回来的 ArgoSBX 一键命令，直接回填表单变量
+ * 反向解析粘贴回来的 NetBoxKit 一键命令，直接回填表单变量
  */
-export function parseOneClickCommand(rawInput: string, base: ArgoSbxConfig): {
-  config: ArgoSbxConfig;
+export function parseOneClickCommand(rawInput: string, base: NetBoxKitConfig): {
+  config: NetBoxKitConfig;
   matchedCount: number;
 } {
   const text = rawInput.trim();
   if (!text) return { config: base, matchedCount: 0 };
 
   let matchedCount = 0;
-  const next: ArgoSbxConfig = { ...base };
+  const next: NetBoxKitConfig = { ...base };
 
   // Reset all protocols first only if command contains at least one protocol assignment
   const pairs: Array<[string, string]> = [];
@@ -292,7 +292,7 @@ export function parseOneClickCommand(rawInput: string, base: ArgoSbxConfig): {
   }
 
   // Detect custom github raw repo URL if user pastes their own
-  const rawGhMatch = text.match(/https:\/\/raw\.githubusercontent\.com\/([^/\s]+)\/([^/\s]+)\/([^/\s]+)\/argosbx\.sh/);
+  const rawGhMatch = text.match(/https:\/\/raw\.githubusercontent\.com\/([^/\s]+)\/([^/\s]+)\/([^/\s]+)\/netbox\.sh/);
   if (rawGhMatch) {
     next.repoUrl = `https://github.com/${rawGhMatch[1]}/${rawGhMatch[2]}`;
     next.repoBranch = rawGhMatch[3];

@@ -1,23 +1,23 @@
-import { ALL_PROTOCOL_KEYS, DEFAULT_CONFIG, type ArgoSbxConfig, type SavedProfile } from '../types/argosbx';
+import { ALL_PROTOCOL_KEYS, DEFAULT_CONFIG, type NetBoxKitConfig, type SavedProfile } from '../types/netboxkit';
 
-const STORAGE_KEY_PROFILES = 'private_argosbx_studio_profiles_v2';
-const STORAGE_KEY_DRAFT = 'private_argosbx_studio_draft_v2';
+const STORAGE_KEY_PROFILES = 'netboxkit_studio_profiles_v2';
+const STORAGE_KEY_DRAFT = 'netboxkit_studio_draft_v2';
 
 function isRecord(val: unknown): val is Record<string, unknown> {
   return typeof val === 'object' && val !== null && !Array.isArray(val);
 }
 
-function mergeConfig(partial: unknown): ArgoSbxConfig {
+function mergeConfig(partial: unknown): NetBoxKitConfig {
   if (!isRecord(partial)) return DEFAULT_CONFIG;
-  const merged: ArgoSbxConfig = {
+  const merged: NetBoxKitConfig = {
     ...DEFAULT_CONFIG,
     ...partial,
-  } as ArgoSbxConfig;
+  } as NetBoxKitConfig;
 
   for (const key of ALL_PROTOCOL_KEYS) {
     const raw = partial[key];
     if (isRecord(raw)) {
-      merged[key] = { ...DEFAULT_CONFIG[key], ...raw } as ArgoSbxConfig[typeof key];
+      merged[key] = { ...DEFAULT_CONFIG[key], ...raw } as NetBoxKitConfig[typeof key];
     } else {
       merged[key] = DEFAULT_CONFIG[key];
     }
@@ -25,7 +25,7 @@ function mergeConfig(partial: unknown): ArgoSbxConfig {
   return merged;
 }
 
-export function loadDraftConfig(): ArgoSbxConfig {
+export function loadDraftConfig(): NetBoxKitConfig {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY_DRAFT);
     if (!raw) return DEFAULT_CONFIG;
@@ -35,7 +35,7 @@ export function loadDraftConfig(): ArgoSbxConfig {
   }
 }
 
-export function saveDraftConfig(config: ArgoSbxConfig): void {
+export function saveDraftConfig(config: NetBoxKitConfig): void {
   try {
     window.localStorage.setItem(STORAGE_KEY_DRAFT, JSON.stringify(config));
   } catch {

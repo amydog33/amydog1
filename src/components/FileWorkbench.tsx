@@ -13,7 +13,7 @@ import {
   Terminal,
   X,
 } from 'lucide-react';
-import type { GeneratedFile } from '../types/argosbx';
+import type { GeneratedFile } from '../types/netboxkit';
 import { CodeViewer } from './CodeViewer';
 
 interface FileWorkbenchProps {

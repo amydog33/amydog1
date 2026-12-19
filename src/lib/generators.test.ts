@@ -19,7 +19,7 @@ import {
 import { generateAllFiles } from './generators';
 import { runSecurityAudit } from './securityAudit';
 import { buildZipArchive, crc32 } from './zipBuilder';
-import { DEFAULT_CONFIG, WARP_COMBO_OPTIONS } from '../types/argosbx';
+import { DEFAULT_CONFIG, WARP_COMBO_OPTIONS } from '../types/netboxkit';
 
 test('sha256Hex matches FIPS 180-4 vectors', () => {
   assert.equal(sha256Hex(''), 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
@@ -51,7 +51,7 @@ test('WARP_COMBO_OPTIONS exposes default + all 15 combinations', () => {
 test('one-click command builder and paste-back parser round-trip accurately', () => {
   const cfg = {
     ...DEFAULT_CONFIG,
-    repoUrl: 'https://github.com/alice/my-argosbx',
+    repoUrl: 'https://github.com/alice/my-netboxkit',
     repoBranch: 'v2.0.0',
     commandAlias: 'mysbx',
     commandTool: 'curl' as const,
@@ -72,7 +72,7 @@ test('one-click command builder and paste-back parser round-trip accurately', ()
   assert.ok(cmd.includes('warp="s4x6"'));
   assert.ok(cmd.includes('agqc="quic"'));
   assert.ok(cmd.includes("curl -fsSL --proto '=https' --tlsv1.2"));
-  assert.ok(cmd.includes('https://raw.githubusercontent.com/alice/my-argosbx/v2.0.0/argosbx.sh'));
+  assert.ok(cmd.includes('https://raw.githubusercontent.com/alice/my-netboxkit/v2.0.0/netbox.sh'));
   assert.equal(/yonggekkk|xijp\.eu\.org|rwkgyg/i.test(cmd), false);
 
   assert.equal(buildQuickActionCommand(cfg, 'list'), 'mysbx list');
@@ -87,14 +87,14 @@ test('one-click command builder and paste-back parser round-trip accurately', ()
   assert.equal(parsed.config.snpt.enabled, true);
   assert.equal(parsed.config.warpMode, 's4x6');
   assert.equal(parsed.config.argoProtocol, 'quic');
-  assert.equal(parsed.config.repoUrl, 'https://github.com/alice/my-argosbx');
+  assert.equal(parsed.config.repoUrl, 'https://github.com/alice/my-netboxkit');
   assert.equal(parsed.config.repoBranch, 'v2.0.0');
 });
 
-test('generateAllFiles outputs full 22-file 1:1 ArgoSBX repo with zero third-party refs', () => {
+test('generateAllFiles outputs full 22-file NetBoxKit repo with zero third-party refs', () => {
   const cfg = {
     ...DEFAULT_CONFIG,
-    repoUrl: 'https://github.com/myorg/my-argosbx',
+    repoUrl: 'https://github.com/myorg/my-netboxkit',
     repoBranch: 'v1.0.0',
     commandAlias: 'mysbx',
     warpMode: 'sx' as const,
@@ -114,14 +114,14 @@ test('generateAllFiles outputs full 22-file 1:1 ArgoSBX repo with zero third-par
 
   const requiredPaths = [
     'index.html',
-    'argosbx.sh',
-    'sap.sh',
-    'saph.sh',
-    'sapsbx.sh',
-    'sapsbxh.sh',
+    'netbox.sh',
+    'paas.sh',
+    'paash.sh',
+    'paasnb.sh',
+    'paasnbh.sh',
     'container/nodejs/start.sh',
     '_worker.js',
-    'SAP.md',
+    'PAAS.md',
     'LICENSE',
     'scripts/update-upstream-hashes.sh',
     'xray/config.json',
@@ -151,7 +151,7 @@ test('generateAllFiles outputs full 22-file 1:1 ArgoSBX repo with zero third-par
 
   // Standalone index.html points to self-controlled repo and includes all 7 quick buttons
   const shortcutHtml = files.find((f) => f.path === 'index.html')!.content;
-  assert.ok(shortcutHtml.includes('https://github.com/myorg/my-argosbx'));
+  assert.ok(shortcutHtml.includes('https://github.com/myorg/my-netboxkit'));
   for (const q of ['list', 'del', 'upx', 'ups', 'upa', 'res', 'rep']) {
     assert.ok(shortcutHtml.includes(`data-quick="${q}"`), `Missing quick button ${q}`);
   }
@@ -169,16 +169,16 @@ test('generateAllFiles outputs full 22-file 1:1 ArgoSBX repo with zero third-par
   assert.ok(singbox.inbounds.some((i: { tag: string }) => i.tag === 'in-sspt-2022'));
   assert.deepEqual(singbox.endpoints[0].peers[0].reserved, [1, 2, 3]);
 
-  // Manifest contains exact SHA-256 of index.html & argosbx.sh
-  const sh = files.find((f) => f.path === 'argosbx.sh')!;
+  // Manifest contains exact SHA-256 of index.html & netbox.sh
+  const sh = files.find((f) => f.path === 'netbox.sh')!;
   const html = files.find((f) => f.path === 'index.html')!;
   const manifest = files.find((f) => f.path === 'manifest.sha256')!.content;
-  assert.ok(manifest.includes(`${sh.sha256}  argosbx.sh`));
+  assert.ok(manifest.includes(`${sh.sha256}  netbox.sh`));
   assert.ok(manifest.includes(`${html.sha256}  index.html`));
 });
 
 test('runSecurityAudit passes clean config, warns on oap, and catches duplicate ports', () => {
-  const cleanCfg = { ...DEFAULT_CONFIG, repoUrl: 'https://github.com/myorg/private-argosbx' };
+  const cleanCfg = { ...DEFAULT_CONFIG, repoUrl: 'https://github.com/myorg/netboxkit' };
   const cleanAudit = runSecurityAudit(cleanCfg, generateAllFiles(cleanCfg));
   assert.equal(cleanAudit.filter((i) => i.status === 'fail').length, 0);
 
@@ -220,7 +220,7 @@ test('normalizeRepoRawBase and buildZipArchive work cleanly', () => {
   assert.equal(crc32(new TextEncoder().encode('123456789')), 0xcbf43926);
   const zip = buildZipArchive([
     { path: 'index.html', content: '<!doctype html>\n' },
-    { path: 'argosbx.sh', content: '#!/usr/bin/env bash\n' },
+    { path: 'netbox.sh', content: '#!/usr/bin/env bash\n' },
   ]);
   const view = new DataView(zip.buffer);
   assert.equal(view.getUint32(0, true), 0x04034b50);
@@ -228,18 +228,18 @@ test('normalizeRepoRawBase and buildZipArchive work cleanly', () => {
   assert.equal(view.getUint16(zip.length - 12, true), 2);
 });
 
-test('direct-origin mode serves self-contained argosbx.sh with protocol-appropriate TLS flags', () => {
+test('direct-origin mode serves self-contained netbox.sh with protocol-appropriate TLS flags', () => {
   assert.equal(
     resolveScriptUrl(DEFAULT_CONFIG.repoUrl, 'main', 'https://my-app.run.app/'),
-    'https://my-app.run.app/argosbx.sh',
+    'https://my-app.run.app/netbox.sh',
   );
   const httpsCmd = buildOneClickCommand(DEFAULT_CONFIG, '', 'https://my-app.run.app');
-  assert.ok(httpsCmd.includes("curl -fsSL --proto '=https' --tlsv1.2 https://my-app.run.app/argosbx.sh"));
+  assert.ok(httpsCmd.includes("curl -fsSL --proto '=https' --tlsv1.2 https://my-app.run.app/netbox.sh"));
   const httpLocalCmd = buildOneClickCommand(DEFAULT_CONFIG, '', 'http://localhost:3000');
-  assert.ok(httpLocalCmd.includes('curl -fsSL http://localhost:3000/argosbx.sh'));
+  assert.ok(httpLocalCmd.includes('curl -fsSL http://localhost:3000/netbox.sh'));
   assert.equal(httpLocalCmd.includes("--proto '=https'"), false);
 
-  const sh = generateAllFiles(DEFAULT_CONFIG).find((f) => f.path === 'argosbx.sh')!.content;
+  const sh = generateAllFiles(DEFAULT_CONFIG).find((f) => f.path === 'netbox.sh')!.content;
   assert.ok(sh.includes('build_local_configs_and_links'));
   assert.equal(sh.includes('fetch_private_configs_and_patch'), false);
 });

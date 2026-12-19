@@ -2,7 +2,7 @@
 services:
   xray:
     image: ghcr.io/xtls/xray-core:v26.10.31
-    container_name: private-argosbx-xray
+    container_name: netboxkit-xray
     restart: unless-stopped
     read_only: true
     security_opt:
@@ -17,7 +17,7 @@ services:
 
   sing-box:
     image: ghcr.io/sagernet/sing-box:v1.13.0
-    container_name: private-argosbx-singbox
+    container_name: netboxkit-singbox
     restart: unless-stopped
     read_only: true
     security_opt:
@@ -25,7 +25,7 @@ services:
     network_mode: host
     volumes:
       - ./sing-box/config.json:/etc/sing-box/config.json:ro
-      - ./certs:/etc/private-argosbx/certs:ro
+      - ./certs:/etc/netboxkit/certs:ro
     command: ["run", "-c", "/etc/sing-box/config.json"]
     # 启用端口:
     #- "24443:24443/udp"
@@ -33,7 +33,7 @@ services:
 
   cloudflared:
     image: cloudflare/cloudflared:2026.9.3
-    container_name: private-argosbx-argo
+    container_name: netboxkit-argo
     restart: unless-stopped
     network_mode: host
     read_only: true

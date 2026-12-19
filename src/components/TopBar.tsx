@@ -1,5 +1,5 @@
 import { Download, Terminal } from 'lucide-react';
-import type { AppView } from '../types/argosbx';
+import type { AppView } from '../types/netboxkit';
 
 interface TopBarProps {
   activeView: AppView;
@@ -37,7 +37,7 @@ export function TopBar({
           <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#0f766e] text-white">
             <Terminal className="h-4 w-4" aria-hidden="true" />
           </span>
-          <span>私域 ArgoSBX</span>
+          <span>NetBoxKit</span>
         </a>
 
         <nav aria-label="主导航" className="hidden items-center gap-6 md:flex">

@@ -1,9 +1,9 @@
 import {
   ALL_PROTOCOL_KEYS,
   getWarpCombo,
-  type ArgoSbxConfig,
+  type NetBoxKitConfig,
   type GeneratedFile,
-} from '../types/argosbx.ts';
+} from '../types/netboxkit.ts';
 import {
   clientIdToReserved,
   encodeBase64Utf8,
@@ -40,15 +40,15 @@ function makeFile(
   };
 }
 
-function resolveUuid(config: ArgoSbxConfig): string {
+function resolveUuid(config: NetBoxKitConfig): string {
   return config.uuid.trim() || '<YOUR_UUID>';
 }
 
-function resolveWarpKey(config: ArgoSbxConfig): string {
+function resolveWarpKey(config: NetBoxKitConfig): string {
   return config.warpPrivateKey.trim() || '<YOUR_WARP_PRIVATE_KEY>';
 }
 
-function resolveReserved(config: ArgoSbxConfig): [number, number, number] {
+function resolveReserved(config: NetBoxKitConfig): [number, number, number] {
   const res = clientIdToReserved(config.warpClientId);
   return res.ok ? res.bytes : [0, 0, 0];
 }
@@ -62,19 +62,19 @@ function splitHostPort(endpoint: string): { host: string; port: number } {
   return { host, port };
 }
 
-function getArgoTargetPort(config: ArgoSbxConfig): number {
+function getArgoTargetPort(config: NetBoxKitConfig): number {
   if (config.argoTarget === 'vwpt') return config.vwpt.port;
   if (config.argoTarget === 'vxpt') return config.vxpt.port;
   return config.vmpt.port;
 }
 
-function getArgoTargetPath(config: ArgoSbxConfig): string {
+function getArgoTargetPath(config: NetBoxKitConfig): string {
   if (config.argoTarget === 'vwpt') return '/vless-ws';
   if (config.argoTarget === 'vxpt') return '/vless-xhttp';
   return '/vmess-ws';
 }
 
-function selectWarpAddrs(config: ArgoSbxConfig, stack: 'dual' | 'v4' | 'v6'): string[] {
+function selectWarpAddrs(config: NetBoxKitConfig, stack: 'dual' | 'v4' | 'v6'): string[] {
   const v4 = config.warpIpv4.trim();
   const v6 = config.warpIpv6.trim();
   if (stack === 'v4') return v4 ? [v4] : [];
@@ -82,7 +82,7 @@ function selectWarpAddrs(config: ArgoSbxConfig, stack: 'dual' | 'v4' | 'v6'): st
   return [v4, v6].filter(Boolean);
 }
 
-function buildXrayConfig(config: ArgoSbxConfig): string {
+function buildXrayConfig(config: NetBoxKitConfig): string {
   const uuid = resolveUuid(config);
   const reym = config.reym.trim() || 'www.microsoft.com';
   const sid = config.shortId.trim() || 'a1b2c3d4';
@@ -199,8 +199,8 @@ function buildXrayConfig(config: ArgoSbxConfig): string {
           alpn: ['h3'],
           certificates: [
             {
-              certificateFile: '/etc/private-argosbx/certs/cert.pem',
-              keyFile: '/etc/private-argosbx/certs/private.key',
+              certificateFile: '/etc/netboxkit/certs/cert.pem',
+              keyFile: '/etc/netboxkit/certs/private.key',
             },
           ],
         },
@@ -226,8 +226,8 @@ function buildXrayConfig(config: ArgoSbxConfig): string {
           alpn: ['h3', 'h2', 'http/1.1'],
           certificates: [
             {
-              certificateFile: '/etc/private-argosbx/certs/cert.pem',
-              keyFile: '/etc/private-argosbx/certs/private.key',
+              certificateFile: '/etc/netboxkit/certs/cert.pem',
+              keyFile: '/etc/netboxkit/certs/private.key',
             },
           ],
         },
@@ -304,7 +304,7 @@ function buildXrayConfig(config: ArgoSbxConfig): string {
   return JSON.stringify(doc, null, 2);
 }
 
-function buildSingboxConfig(config: ArgoSbxConfig): string {
+function buildSingboxConfig(config: NetBoxKitConfig): string {
   const uuid = resolveUuid(config);
   const reym = config.reym.trim() || 'www.microsoft.com';
   const sid = config.shortId.trim() || 'a1b2c3d4';
@@ -340,8 +340,8 @@ function buildSingboxConfig(config: ArgoSbxConfig): string {
         enabled: true,
         server_name: reym,
         alpn: ['h3'],
-        certificate_path: '/etc/private-argosbx/certs/cert.pem',
-        key_path: '/etc/private-argosbx/certs/private.key',
+        certificate_path: '/etc/netboxkit/certs/cert.pem',
+        key_path: '/etc/netboxkit/certs/private.key',
       },
     });
   }
@@ -358,8 +358,8 @@ function buildSingboxConfig(config: ArgoSbxConfig): string {
         enabled: true,
         server_name: reym,
         alpn: ['h3'],
-        certificate_path: '/etc/private-argosbx/certs/cert.pem',
-        key_path: '/etc/private-argosbx/certs/private.key',
+        certificate_path: '/etc/netboxkit/certs/cert.pem',
+        key_path: '/etc/netboxkit/certs/private.key',
       },
     });
   }
@@ -374,8 +374,8 @@ function buildSingboxConfig(config: ArgoSbxConfig): string {
       tls: {
         enabled: true,
         server_name: reym,
-        certificate_path: '/etc/private-argosbx/certs/cert.pem',
-        key_path: '/etc/private-argosbx/certs/private.key',
+        certificate_path: '/etc/netboxkit/certs/cert.pem',
+        key_path: '/etc/netboxkit/certs/private.key',
       },
     });
   }
@@ -401,8 +401,8 @@ function buildSingboxConfig(config: ArgoSbxConfig): string {
       tls: {
         enabled: true,
         server_name: reym,
-        certificate_path: '/etc/private-argosbx/certs/cert.pem',
-        key_path: '/etc/private-argosbx/certs/private.key',
+        certificate_path: '/etc/netboxkit/certs/cert.pem',
+        key_path: '/etc/netboxkit/certs/private.key',
       },
     });
   }
@@ -500,7 +500,7 @@ function buildSingboxConfig(config: ArgoSbxConfig): string {
   return JSON.stringify(doc, null, 2);
 }
 
-function buildCloudflaredConfig(config: ArgoSbxConfig): string {
+function buildCloudflaredConfig(config: NetBoxKitConfig): string {
   const targetPort = getArgoTargetPort(config);
   const targetPath = getArgoTargetPath(config);
 
@@ -512,7 +512,7 @@ function buildCloudflaredConfig(config: ArgoSbxConfig): string {
 
   if (config.argoMode === 'temp') {
     return `# Cloudflare Argo 临时隧道运行参数（无需域名与 Token）
-# argosbx.sh 启动命令参考：
+# netbox.sh 启动命令参考：
 #   cloudflared tunnel --no-autoupdate --edge-ip-version auto \\
 #     --protocol ${config.argoProtocol} \\
 #     --url http://127.0.0.1:${targetPort}
@@ -542,9 +542,9 @@ ingress:
 `;
 }
 
-function buildEnvExample(config: ArgoSbxConfig): string {
+function buildEnvExample(config: NetBoxKitConfig): string {
   const lines = [
-    '# Private ArgoSBX 环境变量配置（复制为 .env 后填入真实私密值，切勿提交真实 Token/密钥）',
+    '# NetBoxKit 环境变量配置（复制为 .env 后填入真实私密值，切勿提交真实 Token/密钥）',
     `name="${config.nodeName.trim() || 'private-vps'}"`,
     `uuid="${config.uuid.trim()}"`,
     `reym="${config.reym.trim()}"`,
@@ -599,7 +599,7 @@ function buildEnvExample(config: ArgoSbxConfig): string {
   return lines.join('\n');
 }
 
-function buildSubLinks(config: ArgoSbxConfig): { plain: string; base64: string } {
+function buildSubLinks(config: NetBoxKitConfig): { plain: string; base64: string } {
   const host = config.serverHost.trim() || '<SERVER_HOST>';
   const uuid = resolveUuid(config);
   const reym = config.reym.trim() || 'www.microsoft.com';
@@ -710,10 +710,10 @@ function buildSubLinks(config: ArgoSbxConfig): { plain: string; base64: string }
   };
 }
 
-function buildWorkerJs(config: ArgoSbxConfig): string {
+function buildWorkerJs(config: NetBoxKitConfig): string {
   const argoDomain = config.argoDomain.trim() || 'argo.example.com';
   return `// Cloudflare Workers 自控反代与订阅转发模板（_worker.js）
-// 1:1 复刻 ArgoSBX 的 Workers 入口，指向你自己的自控域名，零第三方域名依赖
+// NetBoxKit Workers 入口，仅指向你自己的自控域名
 
 export default {
   async fetch(request, env) {
@@ -730,7 +730,7 @@ export default {
 
     // 健康检查页（不泄露真实配置与密钥）
     if (url.pathname === '/' || url.pathname === '/health') {
-      return new Response('Private ArgoSBX Worker Ready', {
+      return new Response('NetBoxKit Worker Ready', {
         status: 200,
         headers: { 'content-type': 'text/plain; charset=utf-8' },
       });
@@ -743,15 +743,15 @@ export default {
 }
 
 function buildPaaSScript(
-  config: ArgoSbxConfig,
-  filename: 'sap.sh' | 'saph.sh' | 'sapsbx.sh' | 'sapsbxh.sh',
+  config: NetBoxKitConfig,
+  filename: 'paas.sh' | 'paash.sh' | 'paasnb.sh' | 'paasnbh.sh',
   modeDesc: string,
   extraEnv: string,
 ): string {
   const rawBase = normalizeRepoRawBase(config.repoUrl, config.repoBranch);
   return `#!/usr/bin/env bash
-# Private ArgoSBX - ${filename} (${modeDesc})
-# 完全自控版本，仅拉取你私有仓库中的 argosbx.sh
+# NetBoxKit - ${filename} (${modeDesc})
+# 完全自控版本，仅拉取你私有仓库中的 netbox.sh
 set -euo pipefail
 
 export REPO_RAW_BASE="${rawBase}"
@@ -761,19 +761,19 @@ TMP_SCRIPT="$(mktemp)"
 trap 'rm -f "\${TMP_SCRIPT}"' EXIT
 
 curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \\
-  -o "\${TMP_SCRIPT}" "\${REPO_RAW_BASE}/argosbx.sh"
+  -o "\${TMP_SCRIPT}" "\${REPO_RAW_BASE}/netbox.sh"
 
 bash "\${TMP_SCRIPT}" install
 `;
 }
 
-function buildContainerNodeStart(config: ArgoSbxConfig): string {
+function buildContainerNodeStart(config: NetBoxKitConfig): string {
   const rawBase = normalizeRepoRawBase(config.repoUrl, config.repoBranch);
   return `#!/usr/bin/env bash
 # container/nodejs/start.sh — Node.js / PaaS 容器无交互启动脚本（自控版）
 set -euo pipefail
 
-APP_HOME="\${APP_HOME:-/tmp/private-argosbx}"
+APP_HOME="\${APP_HOME:-/tmp/netboxkit}"
 mkdir -p "\${APP_HOME}"
 
 export vmpt="\${vmpt:-${config.vmpt.port}}"
@@ -785,14 +785,14 @@ export subid="\${subid:-${config.subId.trim() || 'sub'}}"
 export subpt="\${subpt:-${config.subPort}}"
 
 curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \\
-  -o "\${APP_HOME}/argosbx.sh" "${rawBase}/argosbx.sh"
+  -o "\${APP_HOME}/netbox.sh" "${rawBase}/netbox.sh"
 
-chmod +x "\${APP_HOME}/argosbx.sh"
-exec bash "\${APP_HOME}/argosbx.sh" install
+chmod +x "\${APP_HOME}/netbox.sh"
+exec bash "\${APP_HOME}/netbox.sh" install
 `;
 }
 
-function buildDockerfile(config: ArgoSbxConfig): string {
+function buildDockerfile(config: NetBoxKitConfig): string {
   const xrayVer = config.xrayVersion.trim();
   const sbVer = config.singboxVersion.trim();
   const sbVerNum = sbVer.replace(/^v/, '');
@@ -808,7 +808,7 @@ ENV XRAY_VERSION="${xrayVer}" \\
     CLOUDFLARED_VERSION="${cfVer}"
 
 RUN apk add --no-cache ca-certificates curl jq tar unzip tzdata \\
-    && mkdir -p /usr/local/bin /etc/private-argosbx/xray /etc/private-argosbx/sing-box /etc/private-argosbx/certs
+    && mkdir -p /usr/local/bin /etc/netboxkit/xray /etc/netboxkit/sing-box /etc/netboxkit/certs
 
 RUN set -euo pipefail; \\
     case "\${TARGETARCH}" in \\
@@ -829,12 +829,12 @@ RUN set -euo pipefail; \\
       -o /usr/local/bin/cloudflared "https://github.com/cloudflare/cloudflared/releases/download/\${CLOUDFLARED_VERSION}/cloudflared-linux-\${CF_ARCH}"; \\
     chmod +x /usr/local/bin/xray /usr/local/bin/sing-box /usr/local/bin/cloudflared
 
-WORKDIR /etc/private-argosbx
+WORKDIR /etc/netboxkit
 CMD ["sing-box", "version"]
 `;
 }
 
-function buildDockerCompose(config: ArgoSbxConfig): string {
+function buildDockerCompose(config: NetBoxKitConfig): string {
   const xrayPorts: string[] = [];
   if (config.vlpt.enabled) xrayPorts.push(`      - "${config.vlpt.port}:${config.vlpt.port}/tcp"`);
   if (config.xhpt.enabled) xrayPorts.push(`      - "${config.xhpt.port}:${config.xhpt.port}/tcp"`);
@@ -861,7 +861,7 @@ function buildDockerCompose(config: ArgoSbxConfig): string {
       ? ''
       : `\n  cloudflared:
     image: cloudflare/cloudflared:${config.cloudflaredVersion.trim()}
-    container_name: private-argosbx-argo
+    container_name: netboxkit-argo
     restart: unless-stopped
     network_mode: host
     read_only: true
@@ -880,7 +880,7 @@ function buildDockerCompose(config: ArgoSbxConfig): string {
 services:
   xray:
     image: ghcr.io/xtls/xray-core:${config.xrayVersion.trim()}
-    container_name: private-argosbx-xray
+    container_name: netboxkit-xray
     restart: unless-stopped
     read_only: true
     security_opt:
@@ -893,7 +893,7 @@ ${xrayPorts.length ? `    # 启用端口:\n${xrayPorts.map((p) => `    #${p.trim
 
   sing-box:
     image: ghcr.io/sagernet/sing-box:${config.singboxVersion.trim()}
-    container_name: private-argosbx-singbox
+    container_name: netboxkit-singbox
     restart: unless-stopped
     read_only: true
     security_opt:
@@ -901,13 +901,13 @@ ${xrayPorts.length ? `    # 启用端口:\n${xrayPorts.map((p) => `    #${p.trim
     network_mode: host
     volumes:
       - ./sing-box/config.json:/etc/sing-box/config.json:ro
-      - ./certs:/etc/private-argosbx/certs:ro
+      - ./certs:/etc/netboxkit/certs:ro
     command: ["run", "-c", "/etc/sing-box/config.json"]
 ${sbPorts.length ? `    # 启用端口:\n${sbPorts.map((p) => `    #${p.trimStart()}`).join('\n')}` : ''}
 ${cfService}`;
 }
 
-function buildWgcfProfile(config: ArgoSbxConfig): string {
+function buildWgcfProfile(config: NetBoxKitConfig): string {
   return `[Interface]
 # 请在自己 VPS 上本地执行 wgcf register && wgcf generate 获取独立私钥与地址
 PrivateKey = ${resolveWarpKey(config)}
@@ -923,14 +923,14 @@ PersistentKeepalive = 25
 `;
 }
 
-function buildArgoSbxScript(config: ArgoSbxConfig): string {
+function buildNetBoxScript(config: NetBoxKitConfig): string {
   const rawBase = normalizeRepoRawBase(config.repoUrl, config.repoBranch);
-  const alias = config.commandAlias.trim() || 'asbx';
+  const alias = config.commandAlias.trim() || 'nbk';
   const sbVerNum = config.singboxVersion.trim().replace(/^v/, '');
   const wgcfVerNum = config.wgcfVersion.trim().replace(/^v/, '');
 
   return `#!/usr/bin/env bash
-# Private ArgoSBX - 1:1 复刻 ArgoSBX 的完全自控 Xray + sing-box + Cloudflare Argo + 15种WARP组合脚本
+# NetBoxKit - 自控 Xray + sing-box + Cloudflare Argo + 15种WARP组合脚本
 # 自控仓库: ${config.repoUrl.trim()}
 # 分支/标签: ${config.repoBranch.trim()}
 # 支持快捷子命令: list | del | upx | ups | upa | res | rep | install | status
@@ -939,7 +939,7 @@ function buildArgoSbxScript(config: ArgoSbxConfig): string {
 set -euo pipefail
 IFS=$'\\n\\t'
 
-# ---------- 默认变量（支持通过环境变量覆盖，与 argosbx 一键命令完全兼容） ----------
+# ---------- 默认变量（支持通过环境变量覆盖，与 netboxkit 一键命令开箱即用） ----------
 readonly REPO_URL="${config.repoUrl.trim()}"
 readonly REPO_RAW_BASE="\${REPO_RAW_BASE:-${rawBase}}"
 readonly CMD_ALIAS="${alias}"
@@ -995,7 +995,7 @@ WARP_MODE="\${warp:-${config.warpMode}}"
 WARP_ENDPOINT="\${WARP_ENDPOINT:-${config.warpEndpoint.trim()}}"
 WARP_MTU="\${WARP_MTU:-${config.warpMtu}}"
 
-readonly APP_DIR="/etc/private-argosbx"
+readonly APP_DIR="/etc/netboxkit"
 readonly BIN_DIR="/usr/local/bin"
 readonly HASH_FILE="\${APP_DIR}/upstream-hashes.env"
 
@@ -1214,7 +1214,7 @@ build_local_configs_and_links() {
 import base64, json, os, re, urllib.parse
 
 env = os.environ.get
-app_dir = env("APP_DIR", "/etc/private-argosbx")
+app_dir = env("APP_DIR", "/etc/netboxkit")
 uuid = env("UUID", "")
 reym = env("REYM", "www.microsoft.com") or "www.microsoft.com"
 sid = env("SHORT_ID", "a1b2c3d4") or "a1b2c3d4"
@@ -1419,9 +1419,9 @@ open_firewall_if_requested() {
 install_services() {
   command -v systemctl >/dev/null 2>&1 || { c_warn "未检测到 systemd，请手动启动内核进程。"; return 0; }
 
-  cat > /etc/systemd/system/private-argosbx-xray.service <<EOF
+  cat > /etc/systemd/system/netboxkit-xray.service <<EOF
 [Unit]
-Description=Private ArgoSBX Xray-core
+Description=NetBoxKit Xray-core
 After=network-online.target
 Wants=network-online.target
 
@@ -1438,9 +1438,9 @@ ReadOnlyPaths=\${APP_DIR}
 WantedBy=multi-user.target
 EOF
 
-  cat > /etc/systemd/system/private-argosbx-singbox.service <<EOF
+  cat > /etc/systemd/system/netboxkit-singbox.service <<EOF
 [Unit]
-Description=Private ArgoSBX sing-box
+Description=NetBoxKit sing-box
 After=network-online.target
 Wants=network-online.target
 
@@ -1458,7 +1458,7 @@ WantedBy=multi-user.target
 EOF
 
   systemctl daemon-reload
-  systemctl enable --now private-argosbx-xray.service private-argosbx-singbox.service
+  systemctl enable --now netboxkit-xray.service netboxkit-singbox.service
 
   if [[ "\${ARGO_MODE}" != "off" ]]; then
     local target_port="\${VMPT:-8003}"
@@ -1475,9 +1475,9 @@ EOF
       cf_cmd="\${BIN_DIR}/cloudflared tunnel run --no-autoupdate --protocol \${ARGO_PROTO}"
     fi
 
-    cat > /etc/systemd/system/private-argosbx-argo.service <<EOF
+    cat > /etc/systemd/system/netboxkit-argo.service <<EOF
 [Unit]
-Description=Private ArgoSBX Cloudflare Tunnel
+Description=NetBoxKit Cloudflare Tunnel
 After=network-online.target
 Wants=network-online.target
 
@@ -1493,13 +1493,13 @@ NoNewPrivileges=true
 WantedBy=multi-user.target
 EOF
     systemctl daemon-reload
-    systemctl enable --now private-argosbx-argo.service
+    systemctl enable --now netboxkit-argo.service
   fi
 
   if [[ "\${SUB_ENABLED}" == "yes" ]]; then
-    cat > /etc/systemd/system/private-argosbx-sub.service <<EOF
+    cat > /etc/systemd/system/netboxkit-sub.service <<EOF
 [Unit]
-Description=Private ArgoSBX Local Subscription HTTP
+Description=NetBoxKit Local Subscription HTTP
 After=network-online.target
 
 [Service]
@@ -1514,26 +1514,26 @@ WantedBy=multi-user.target
 EOF
     mkdir -p "\${APP_DIR}/sub/\${SUB_ID}"
     systemctl daemon-reload
-    systemctl enable --now private-argosbx-sub.service
+    systemctl enable --now netboxkit-sub.service
     c_ok "本地订阅服务仅监听 127.0.0.1:\${SUB_PORT}/\${SUB_ID}/"
   fi
 }
 
 restart_services() {
   if command -v systemctl >/dev/null 2>&1; then
-    for svc in private-argosbx-xray private-argosbx-singbox private-argosbx-argo private-argosbx-sub; do
+    for svc in netboxkit-xray netboxkit-singbox netboxkit-argo netboxkit-sub; do
       systemctl list-unit-files "\${svc}.service" >/dev/null 2>&1 && systemctl restart "\${svc}.service" 2>/dev/null || true
     done
-    c_ok "已重启全部 Private ArgoSBX 服务"
+    c_ok "已重启全部 NetBoxKit 服务"
   fi
 }
 
 show_nodes_and_status() {
   echo "========================================"
-  echo "Private ArgoSBX 节点与状态 (\${CMD_ALIAS})"
+  echo "NetBoxKit 节点与状态 (\${CMD_ALIAS})"
   echo "WARP 组合: \${WARP_MODE:-local-direct}"
   echo "========================================"
-  for svc in private-argosbx-xray private-argosbx-singbox private-argosbx-argo private-argosbx-sub; do
+  for svc in netboxkit-xray netboxkit-singbox netboxkit-argo netboxkit-sub; do
     if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files "\${svc}.service" >/dev/null 2>&1; then
       systemctl is-active --quiet "\${svc}.service" && echo "\${svc}: 运行中" || echo "\${svc}: 未运行"
     fi
@@ -1551,7 +1551,7 @@ uninstall_all() {
   read -r -p "确认停止全部服务并删除 \${APP_DIR}？输入 yes 确认: " ok
   [[ "\${ok}" == "yes" ]] || { c_info "已取消卸载。"; return 0; }
   if command -v systemctl >/dev/null 2>&1; then
-    for svc in private-argosbx-xray private-argosbx-singbox private-argosbx-argo private-argosbx-sub; do
+    for svc in netboxkit-xray netboxkit-singbox netboxkit-argo netboxkit-sub; do
       systemctl disable --now "\${svc}.service" 2>/dev/null || true
       rm -f "/etc/systemd/system/\${svc}.service"
     done
@@ -1566,7 +1566,7 @@ install_shortcut() {
   if [[ -f "$0" && "$0" != "\${BIN_DIR}/\${CMD_ALIAS}" && "$0" != /dev/fd/* ]]; then
     install -m 0755 "$0" "\${BIN_DIR}/\${CMD_ALIAS}"
   elif [[ ! -x "\${BIN_DIR}/\${CMD_ALIAS}" && -n "\${REPO_RAW_BASE:-}" ]]; then
-    secure_fetch "\${REPO_RAW_BASE}/argosbx.sh" "\${BIN_DIR}/\${CMD_ALIAS}" 2>/dev/null && chmod 0755 "\${BIN_DIR}/\${CMD_ALIAS}" || true
+    secure_fetch "\${REPO_RAW_BASE}/netbox.sh" "\${BIN_DIR}/\${CMD_ALIAS}" 2>/dev/null && chmod 0755 "\${BIN_DIR}/\${CMD_ALIAS}" || true
   fi
 }
 
@@ -1587,7 +1587,7 @@ run_install_flow() {
 show_menu() {
   cat <<EOF
 ========================================
-  Private ArgoSBX 管理台 (\${CMD_ALIAS})
+  NetBoxKit 管理台 (\${CMD_ALIAS})
   自控仓库: \${REPO_URL}
 ========================================
   list) 查看节点与服务状态
@@ -1641,7 +1641,7 @@ main "$@"
 `;
 }
 
-function buildUpdateHashesScript(config: ArgoSbxConfig): string {
+function buildUpdateHashesScript(config: NetBoxKitConfig): string {
   const sbNum = config.singboxVersion.trim().replace(/^v/, '');
   const wgcfNum = config.wgcfVersion.trim().replace(/^v/, '');
   return `#!/usr/bin/env bash
@@ -1675,7 +1675,7 @@ echo "已生成 \${OUT_FILE}"
 }
 
 function buildGithubWorkflow(): string {
-  return `name: Verify Private ArgoSBX Repo
+  return `name: Verify NetBoxKit Repo
 
 on:
   push:
@@ -1695,7 +1695,7 @@ jobs:
 
       - name: ShellCheck scripts
         run: |
-          shellcheck --severity=warning argosbx.sh sap.sh saph.sh sapsbx.sh sapsbxh.sh container/nodejs/start.sh scripts/update-upstream-hashes.sh
+          shellcheck --severity=warning netbox.sh paas.sh paash.sh paasnb.sh paasnbh.sh container/nodejs/start.sh scripts/update-upstream-hashes.sh
 
       - name: Validate JSON configs
         run: |
@@ -1708,32 +1708,32 @@ jobs:
 
       - name: Reject insecure TLS flags in scripts
         run: |
-          if grep -rnE '(--no-check-certificate|curl[[:space:]]+-[a-zA-Z]*k|http://([^1]|1[^2]))' argosbx.sh sap.sh saph.sh sapsbx.sh sapsbxh.sh container/ scripts/; then
+          if grep -rnE '(--no-check-certificate|curl[[:space:]]+-[a-zA-Z]*k|http://([^1]|1[^2]))' netbox.sh paas.sh paash.sh paasnb.sh paasnbh.sh container/ scripts/; then
             echo "发现不安全的 TLS 参数或明文 HTTP 下载，请修正。"
             exit 1
           fi
 `;
 }
 
-function buildSapMarkdown(config: ArgoSbxConfig): string {
+function buildSapMarkdown(config: NetBoxKitConfig): string {
   const rawBase = normalizeRepoRawBase(config.repoUrl, config.repoBranch);
   return `# SAP / PaaS 容器环境部署说明（自控版）
 
-本文件对应 ArgoSBX 的容器 / PaaS 部署分支脚本，全部脚本均仅指向你自己的私有仓库 \`${config.repoUrl.trim()}\`。
+本文件对应 NetBoxKit 的容器 / PaaS 部署分支脚本，全部脚本均仅指向你自己的私有仓库 \`${config.repoUrl.trim()}\`。
 
 ## 脚本说明
 
-- \`sap.sh\`：基础 Argo 临时隧道方案（适合无公网入站端口的容器）
-- \`saph.sh\`：Argo + 扩展协议方案（Hysteria2 / AnyTLS 等）
-- \`sapsbx.sh\`：sing-box + Argo 组合方案
-- \`sapsbxh.sh\`：Xray + sing-box 双核 + Argo + 本地订阅方案
+- \`paas.sh\`：基础 Argo 临时隧道方案（适合无公网入站端口的容器）
+- \`paash.sh\`：Argo + 扩展协议方案（Hysteria2 / AnyTLS 等）
+- \`paasnb.sh\`：sing-box + Argo 组合方案
+- \`paasnbh.sh\`：Xray + sing-box 双核 + Argo + 本地订阅方案
 - \`container/nodejs/start.sh\`：Node.js 容器启动入口
 - \`_worker.js\`：Cloudflare Workers 反向代理入口模板
 
 ## 快速启动
 
 \`\`\`bash
-bash <(curl -fsSL --proto '=https' --tlsv1.2 ${rawBase}/sapsbxh.sh)
+bash <(curl -fsSL --proto '=https' --tlsv1.2 ${rawBase}/paasnbh.sh)
 \`\`\`
 `;
 }
@@ -1751,18 +1751,18 @@ Full license text: https://www.gnu.org/licenses/gpl-3.0.txt
 `;
 }
 
-function buildReadme(config: ArgoSbxConfig): string {
+function buildReadme(config: NetBoxKitConfig): string {
   const rawBase = normalizeRepoRawBase(config.repoUrl, config.repoBranch);
-  const alias = config.commandAlias.trim() || 'asbx';
+  const alias = config.commandAlias.trim() || 'nbk';
   const warpCombo = getWarpCombo(config.warpMode);
 
   const enabledList = ALL_PROTOCOL_KEYS.filter((k) => config[k].enabled).map(
     (k) => `- \`${k}\`：端口 \`${config[k].port}\``,
   );
 
-  return `# Private ArgoSBX — 1:1 自控复刻版
+  return `# NetBoxKit — 自控多核代理工具包
 
-本仓库 1:1 复刻 ArgoSBX 的完整文件结构与功能（**6 种 Xray 协议 + 9 种 sing-box 协议 + 15 种 WARP 出站组合 + Cloudflare Argo 临时/固定隧道 + 本地订阅 + 独立一键快捷网站 \`index.html\`**），但所有仓库地址、更新源、Workers 与容器镜像均完全由你自己控制，零第三方作者依赖。
+本仓库提供完整的多核代理与隧道部署套件（**6 种 Xray 协议 + 9 种 sing-box 协议 + 15 种 WARP 出站组合 + Cloudflare Argo 临时/固定隧道 + 本地订阅 + 独立一键快捷网站 \`index.html\`**），但所有仓库地址、更新源、Workers 与容器镜像均完全由你自己控制，零第三方作者依赖。
 
 ## 当前配置摘要
 
@@ -1774,7 +1774,7 @@ ${enabledList.length > 0 ? enabledList.join('\n') : '- 暂未启用入站协议'
 ## 一键无交互部署（VPS）
 
 \`\`\`bash
-bash <(curl -fsSL --proto '=https' --tlsv1.2 ${rawBase}/argosbx.sh)
+bash <(curl -fsSL --proto '=https' --tlsv1.2 ${rawBase}/netbox.sh)
 \`\`\`
 
 安装后可使用快捷管理命令：
@@ -1801,9 +1801,9 @@ docker compose --env-file .env up -d
 `;
 }
 
-function buildManifest(files: GeneratedFile[], config: ArgoSbxConfig): string {
+function buildManifest(files: GeneratedFile[], config: NetBoxKitConfig): string {
   const header = [
-    '# Private ArgoSBX Integrity Manifest (SHA-256)',
+    '# NetBoxKit Integrity Manifest (SHA-256)',
     `# Repository: ${config.repoUrl.trim()} (${config.repoBranch.trim()})`,
     '# Verify on VPS: sha256sum -c manifest.sha256',
     '',
@@ -1812,7 +1812,7 @@ function buildManifest(files: GeneratedFile[], config: ArgoSbxConfig): string {
   return `${header.join('\n')}${entries.join('\n')}\n`;
 }
 
-export function generateAllFiles(config: ArgoSbxConfig): GeneratedFile[] {
+export function generateAllFiles(config: NetBoxKitConfig): GeneratedFile[] {
   const sub = buildSubLinks(config);
 
   const coreFiles: GeneratedFile[] = [
@@ -1821,16 +1821,16 @@ export function generateAllFiles(config: ArgoSbxConfig): GeneratedFile[] {
       'index.html',
       '快捷站与脚本',
       'html',
-      '可独立部署到 GitHub Pages 的私有 ArgoSBX 一键命令快捷网站（含粘贴反向解析与 7 个快捷按钮）。',
+      '可独立部署到 GitHub Pages 的私有 NetBoxKit 一键命令快捷网站（含粘贴反向解析与 7 个快捷按钮）。',
       buildStandaloneShortcutHtml(config),
     ),
     makeFile(
-      'argosbx.sh',
-      'argosbx.sh',
+      'netbox.sh',
+      'netbox.sh',
       '快捷站与脚本',
       'bash',
       '主无交互/交互部署脚本：15 协议、15 种 WARP 组合、list/del/upx/ups/upa/res/rep 快捷命令与 SHA-256 校验。',
-      buildArgoSbxScript(config),
+      buildNetBoxScript(config),
     ),
     makeFile(
       'scripts/update-upstream-hashes.sh',
@@ -1841,36 +1841,36 @@ export function generateAllFiles(config: ArgoSbxConfig): GeneratedFile[] {
       buildUpdateHashesScript(config),
     ),
     makeFile(
-      'sap.sh',
-      'sap.sh',
+      'paas.sh',
+      'paas.sh',
       'PaaS 与容器',
       'bash',
       'PaaS 基础 Argo 隧道部署脚本（仅拉取你的自控仓库）。',
-      buildPaaSScript(config, 'sap.sh', 'PaaS 基础 Argo 模式', 'export argo_mode="temp"\nexport argo="vmpt"'),
+      buildPaaSScript(config, 'paas.sh', 'PaaS 基础 Argo 模式', 'export argo_mode="temp"\nexport argo="vmpt"'),
     ),
     makeFile(
-      'saph.sh',
-      'saph.sh',
+      'paash.sh',
+      'paash.sh',
       'PaaS 与容器',
       'bash',
       'PaaS 多协议扩展部署脚本（含 Hysteria2 / AnyTLS 环境变量默认）。',
-      buildPaaSScript(config, 'saph.sh', 'PaaS 扩展协议模式', `export hypt="\${hypt:-${config.hypt.port}}"\nexport anpt="\${anpt:-${config.anpt.port}}"\nexport argo_mode="temp"`),
+      buildPaaSScript(config, 'paash.sh', 'PaaS 扩展协议模式', `export hypt="\${hypt:-${config.hypt.port}}"\nexport anpt="\${anpt:-${config.anpt.port}}"\nexport argo_mode="temp"`),
     ),
     makeFile(
-      'sapsbx.sh',
-      'sapsbx.sh',
+      'paasnb.sh',
+      'paasnb.sh',
       'PaaS 与容器',
       'bash',
       'sing-box + Argo 容器环境启动脚本。',
-      buildPaaSScript(config, 'sapsbx.sh', 'sing-box + Argo 模式', `export vmpt="\${vmpt:-${config.vmpt.port}}"\nexport argo="\${argo:-vmpt}"\nexport argo_mode="temp"`),
+      buildPaaSScript(config, 'paasnb.sh', 'sing-box + Argo 模式', `export vmpt="\${vmpt:-${config.vmpt.port}}"\nexport argo="\${argo:-vmpt}"\nexport argo_mode="temp"`),
     ),
     makeFile(
-      'sapsbxh.sh',
-      'sapsbxh.sh',
+      'paasnbh.sh',
+      'paasnbh.sh',
       'PaaS 与容器',
       'bash',
       'Xray + sing-box 双核 + Argo + 本地订阅组合部署脚本。',
-      buildPaaSScript(config, 'sapsbxh.sh', '双核 + Argo + 订阅模式', `export vmpt="\${vmpt:-${config.vmpt.port}}"\nexport vwpt="\${vwpt:-${config.vwpt.port}}"\nexport sub="\${sub:-yes}"\nexport argo_mode="temp"`),
+      buildPaaSScript(config, 'paasnbh.sh', '双核 + Argo + 订阅模式', `export vmpt="\${vmpt:-${config.vmpt.port}}"\nexport vwpt="\${vwpt:-${config.vwpt.port}}"\nexport sub="\${sub:-yes}"\nexport argo_mode="temp"`),
     ),
     makeFile(
       'container/nodejs/start.sh',
@@ -1961,11 +1961,11 @@ export function generateAllFiles(config: ArgoSbxConfig): GeneratedFile[] {
       buildGithubWorkflow(),
     ),
     makeFile(
-      'SAP.md',
-      'SAP.md',
+      'PAAS.md',
+      'PAAS.md',
       '文档',
       'markdown',
-      'PaaS / 容器平台（sap.sh / sapsbxh.sh）部署说明。',
+      'PaaS / 容器平台（paas.sh / paasnbh.sh）部署说明。',
       buildSapMarkdown(config),
     ),
     makeFile(

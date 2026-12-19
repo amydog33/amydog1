@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Trash2, X } from 'lucide-react';
-import type { SavedProfile } from '../types/argosbx';
+import type { SavedProfile } from '../types/netboxkit';
 
 interface ProfileManagerModalProps {
   isOpen: boolean;

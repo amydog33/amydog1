@@ -19,10 +19,10 @@ import { buildZipArchive } from './lib/zipBuilder';
 import {
   DEFAULT_CONFIG,
   type AppView,
-  type ArgoSbxConfig,
+  type NetBoxKitConfig,
   type GeneratedFile,
   type SavedProfile,
-} from './types/argosbx';
+} from './types/netboxkit';
 
 function triggerDownload(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -36,7 +36,7 @@ function triggerDownload(blob: Blob, filename: string) {
 }
 
 export default function App() {
-  const [config, setConfig] = useState<ArgoSbxConfig>(() => loadDraftConfig());
+  const [config, setConfig] = useState<NetBoxKitConfig>(() => loadDraftConfig());
   const [activeView, setActiveView] = useState<AppView>('shortcut');
   const [selectedPath, setSelectedPath] = useState<string>('index.html');
   const [savedProfiles, setSavedProfiles] = useState<SavedProfile[]>(() => loadSavedProfiles());
@@ -62,7 +62,7 @@ export default function App() {
   const auditWarnCount = auditItems.filter((i) => i.status === 'warn').length;
 
   const handleFieldChange = useCallback(
-    <K extends keyof ArgoSbxConfig>(key: K, value: ArgoSbxConfig[K]) => {
+    <K extends keyof NetBoxKitConfig>(key: K, value: NetBoxKitConfig[K]) => {
       setConfig((prev) => ({ ...prev, [key]: value }));
     },
     [],
@@ -70,7 +70,7 @@ export default function App() {
 
   const handleReset = useCallback(() => {
     setConfig(DEFAULT_CONFIG);
-    showToast('已恢复默认 ArgoSBX 安全参数');
+    showToast('已恢复默认 NetBoxKit 安全参数');
   }, [showToast]);
 
   const handleDownloadFile = useCallback(
@@ -98,8 +98,8 @@ export default function App() {
       archive.byteOffset + archive.byteLength,
     ) as ArrayBuffer;
     const blob = new Blob([buffer], { type: 'application/zip' });
-    triggerDownload(blob, 'private-argosbx-kit.zip');
-    showToast(`已打包下载 private-argosbx-kit.zip（${files.length} 个文件）`);
+    triggerDownload(blob, 'netboxkit-bundle.zip');
+    showToast(`已打包下载 netboxkit-bundle.zip（${files.length} 个文件）`);
   }, [files, showToast]);
 
   const handleCopyFile = useCallback(

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import type { FileLanguage } from '../types/argosbx';
+import type { FileLanguage } from '../types/netboxkit';
 
 interface CodeViewerProps {
   content: string;

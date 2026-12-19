@@ -8,7 +8,7 @@ ENV XRAY_VERSION="v26.10.31" \
     CLOUDFLARED_VERSION="2026.9.3"
 
 RUN apk add --no-cache ca-certificates curl jq tar unzip tzdata \
-    && mkdir -p /usr/local/bin /etc/private-argosbx/xray /etc/private-argosbx/sing-box /etc/private-argosbx/certs
+    && mkdir -p /usr/local/bin /etc/netboxkit/xray /etc/netboxkit/sing-box /etc/netboxkit/certs
 
 RUN set -euo pipefail; \
     case "${TARGETARCH}" in \
@@ -29,5 +29,5 @@ RUN set -euo pipefail; \
       -o /usr/local/bin/cloudflared "https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}/cloudflared-linux-${CF_ARCH}"; \
     chmod +x /usr/local/bin/xray /usr/local/bin/sing-box /usr/local/bin/cloudflared
 
-WORKDIR /etc/private-argosbx
+WORKDIR /etc/netboxkit
 CMD ["sing-box", "version"]

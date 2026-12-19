@@ -1,4 +1,4 @@
-import { ALL_PROTOCOL_KEYS, type ArgoSbxConfig, type AuditItem, type GeneratedFile } from '../types/argosbx';
+import { ALL_PROTOCOL_KEYS, type NetBoxKitConfig, type AuditItem, type GeneratedFile } from '../types/netboxkit';
 import {
   clientIdToReserved,
   findDuplicatePorts,
@@ -13,9 +13,9 @@ const BANNED_THIRD_PARTY_REFS = [
   'raw.githubusercontent.com/yonggekkk',
 ];
 
-export function runSecurityAudit(config: ArgoSbxConfig, files: GeneratedFile[]): AuditItem[] {
+export function runSecurityAudit(config: NetBoxKitConfig, files: GeneratedFile[]): AuditItem[] {
   const scannable = files.filter((f) => f.path !== '.github/workflows/verify.yml');
-  const scriptFile = files.find((f) => f.path === 'argosbx.sh');
+  const scriptFile = files.find((f) => f.path === 'netbox.sh');
   const manifestFile = files.find((f) => f.path === 'manifest.sha256');
   const ciFile = files.find((f) => f.path === '.github/workflows/verify.yml');
 
@@ -69,7 +69,7 @@ export function runSecurityAudit(config: ArgoSbxConfig, files: GeneratedFile[]):
 
   // 8. Repo ownership & HTTPS
   const isHttpsRepo = config.repoUrl.trim().startsWith('https://');
-  const isPlaceholderRepo = config.repoUrl.includes('your-name/private-argosbx');
+  const isPlaceholderRepo = config.repoUrl.includes('your-name/netboxkit');
 
   // 9. Integrity manifest & CI
   const hasManifestAndCi = Boolean(manifestFile && ciFile && scriptFile?.content.includes('verify_sha256'));
@@ -100,7 +100,7 @@ export function runSecurityAudit(config: ArgoSbxConfig, files: GeneratedFile[]):
           ? '全部下载脚本禁用弱 TLS 参数与明文 HTTP'
           : `发现 ${insecureTlsFiles.length} 个脚本含弱 TLS 参数`,
       detail: 'secure_fetch 强制 --proto =https --tlsv1.2，拒绝降级明文传输。',
-      affectedFiles: ['argosbx.sh', 'scripts/update-upstream-hashes.sh'],
+      affectedFiles: ['netbox.sh', 'scripts/update-upstream-hashes.sh'],
     },
     {
       id: 'version-pin',
@@ -111,7 +111,7 @@ export function runSecurityAudit(config: ArgoSbxConfig, files: GeneratedFile[]):
         ? `Xray ${config.xrayVersion} · sing-box ${config.singboxVersion} · cloudflared ${config.cloudflaredVersion}`
         : '存在未锁定的版本号',
       detail: '严禁浮动 latest 标签，确保生产容器与脚本拉取的版本可复现且包含已知安全补丁。',
-      affectedFiles: ['argosbx.sh', 'Dockerfile', 'docker-compose.yml'],
+      affectedFiles: ['netbox.sh', 'Dockerfile', 'docker-compose.yml'],
     },
     {
       id: 'bash-strict',
@@ -172,10 +172,10 @@ export function runSecurityAudit(config: ArgoSbxConfig, files: GeneratedFile[]):
       summary: !isHttpsRepo
         ? '仓库地址未使用 HTTPS'
         : isPlaceholderRepo
-          ? '仍为示例仓库地址 your-name/private-argosbx'
+          ? '仍为示例仓库地址 your-name/netboxkit'
           : `已指向自控仓库（${config.repoBranch}）`,
       detail: '生产使用建议将分支锁定为具体 Tag 或 40 位 Commit SHA，防止分支被意外覆写。',
-      affectedFiles: ['argosbx.sh', 'README.md'],
+      affectedFiles: ['netbox.sh', 'README.md'],
     },
     {
       id: 'reserved-valid',

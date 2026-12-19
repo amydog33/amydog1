@@ -1,6 +1,6 @@
-# Private ArgoSBX — 1:1 自控复刻版
+# NetBoxKit — 自控多核代理工具包
 
-本仓库 1:1 复刻 ArgoSBX 的完整文件结构与功能（**6 种 Xray 协议 + 9 种 sing-box 协议 + 15 种 WARP 出站组合 + Cloudflare Argo 临时/固定隧道 + 本地订阅 + 独立一键快捷网站 `index.html`**），但所有仓库地址、更新源、Workers 与容器镜像均完全由你自己控制，零第三方作者依赖。
+本仓库提供完整的多核代理与隧道部署套件（**6 种 Xray 协议 + 9 种 sing-box 协议 + 15 种 WARP 出站组合 + Cloudflare Argo 临时/固定隧道 + 本地订阅 + 独立一键快捷网站 `index.html`**），但所有仓库地址、更新源、Workers 与容器镜像均完全由你自己控制，零第三方作者依赖。
 
 ## 当前配置摘要
 
@@ -17,18 +17,18 @@
 ## 一键无交互部署（VPS）
 
 ```bash
-bash <(curl -fsSL --proto '=https' --tlsv1.2 https://raw.githubusercontent.com/your-name/private-argosbx/main/argosbx.sh)
+bash <(curl -fsSL --proto '=https' --tlsv1.2 https://raw.githubusercontent.com/your-name/netboxkit/main/netbox.sh)
 ```
 
 安装后可使用快捷管理命令：
 
 ```bash
-asbx list   # 查看节点与运行状态
-asbx upx    # 升级 Xray-core 内核
-asbx ups    # 升级 sing-box 内核
-asbx upa    # 升级 cloudflared 内核
-asbx res    # 重启全部服务
-asbx del    # 安全卸载并清理
+nbk list   # 查看节点与运行状态
+nbk upx    # 升级 Xray-core 内核
+nbk ups    # 升级 sing-box 内核
+nbk upa    # 升级 cloudflared 内核
+nbk res    # 重启全部服务
+nbk del    # 安全卸载并清理
 ```
 
 ## 托管你自己的独立一键快捷网站

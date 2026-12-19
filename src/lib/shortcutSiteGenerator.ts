@@ -2,8 +2,8 @@ import {
   SINGBOX_PROTOCOLS,
   WARP_COMBO_OPTIONS,
   XRAY_PROTOCOLS,
-  type ArgoSbxConfig,
-} from '../types/argosbx.ts';
+  type NetBoxKitConfig,
+} from '../types/netboxkit.ts';
 import { normalizeRepoRawBase } from './crypto.ts';
 
 function escapeHtml(value: string): string {
@@ -15,14 +15,14 @@ function escapeHtml(value: string): string {
 }
 
 /**
- * 生成可独立部署到 GitHub Pages / Cloudflare Pages 的自控 ArgoSBX 快捷网站 index.html
+ * 生成可独立部署到 GitHub Pages / Cloudflare Pages 的NetBoxKit 快捷网站 index.html
  * 采用暖石纸白 + 深松石绿 + 侧边固定石墨命令台设计，强制 HTTPS TLS 1.2+，零第三方作者引用
  */
-export function buildStandaloneShortcutHtml(config: ArgoSbxConfig): string {
+export function buildStandaloneShortcutHtml(config: NetBoxKitConfig): string {
   const rawBase = normalizeRepoRawBase(config.repoUrl, config.repoBranch);
-  const alias = escapeHtml(config.commandAlias.trim() || 'asbx');
+  const alias = escapeHtml(config.commandAlias.trim() || 'nbk');
   const repoUrl = escapeHtml(config.repoUrl.trim());
-  const scriptUrl = escapeHtml(`${rawBase}/argosbx.sh`);
+  const scriptUrl = escapeHtml(`${rawBase}/netbox.sh`);
 
   const renderTile = (p: (typeof XRAY_PROTOCOLS)[number], engine: string) => `          <div class="tile${config[p.key].enabled ? ' is-on' : ''}" data-tile="${p.key}">
             <label class="tile-head">
@@ -50,7 +50,7 @@ export function buildStandaloneShortcutHtml(config: ArgoSbxConfig): string {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>自控 ArgoSBX — 命令工作台</title>
+  <title>NetBoxKit — 命令工作台</title>
   <style>
     :root {
       color-scheme: light;
@@ -204,7 +204,7 @@ export function buildStandaloneShortcutHtml(config: ArgoSbxConfig): string {
       <div class="brand">
         <span class="mark">&gt;_</span>
         <div>
-          <h1>自控 ArgoSBX 命令工作台</h1>
+          <h1>NetBoxKit 命令工作台</h1>
           <p>单一公开 GitHub 仓库托管 · 强制 HTTPS TLS 1.2+ · 零第三方作者域名依赖</p>
         </div>
       </div>

@@ -16,7 +16,7 @@ export type FileLanguage =
 export type AppView = 'shortcut' | 'workbench' | 'audit' | 'guide';
 
 /**
- * 1:1 复刻 ArgoSBX 的 15 种 WARP 出站组合 + 默认服务器本地出站（""）
+ * NetBoxKit 的 15 种 WARP 出站组合 + 默认服务器本地出站（""）
  * s = sing-box WARP双栈, s4 = IPv4, s6 = IPv6
  * x = Xray WARP双栈, x4 = IPv4, x6 = IPv6
  */
@@ -60,7 +60,7 @@ export interface ProtocolToggle {
   port: number;
 }
 
-export interface ArgoSbxConfig {
+export interface NetBoxKitConfig {
   /** 用户自己的私有/自控 GitHub / GitLab / Gitea HTTPS 仓库地址 */
   repoUrl: string;
   /** 建议锁定 Release Tag 或 40 位 Commit SHA */
@@ -164,15 +164,15 @@ export interface SavedProfile {
   id: string;
   name: string;
   updatedAt: string;
-  config: ArgoSbxConfig;
+  config: NetBoxKitConfig;
 }
 
 export const CLOUDFLARE_WARP_PUBLIC_KEY = 'bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=';
 
-export const DEFAULT_CONFIG: ArgoSbxConfig = {
-  repoUrl: 'https://github.com/your-name/private-argosbx',
+export const DEFAULT_CONFIG: NetBoxKitConfig = {
+  repoUrl: 'https://github.com/your-name/netboxkit',
   repoBranch: 'main',
-  commandAlias: 'asbx',
+  commandAlias: 'nbk',
   commandTool: 'curl',
   nodeName: 'private-vps',
   serverHost: '',

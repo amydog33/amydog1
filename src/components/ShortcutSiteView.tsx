@@ -15,12 +15,12 @@ import {
   XRAY_PROTOCOLS,
   type ArgoMode,
   type ArgoProtocol,
-  type ArgoSbxConfig,
+  type NetBoxKitConfig,
   type ArgoTarget,
   type ProtocolMeta,
   type StackPriority,
   type WarpComboMode,
-} from '../types/argosbx';
+} from '../types/netboxkit';
 import {
   QUICK_ACTIONS,
   buildOneClickCommand,
@@ -31,10 +31,10 @@ import {
 } from '../lib/commandBuilder';
 
 interface ShortcutSiteViewProps {
-  config: ArgoSbxConfig;
+  config: NetBoxKitConfig;
   errors: Record<string, string>;
-  onChange: <K extends keyof ArgoSbxConfig>(key: K, value: ArgoSbxConfig[K]) => void;
-  onReplaceConfig: (next: ArgoSbxConfig) => void;
+  onChange: <K extends keyof NetBoxKitConfig>(key: K, value: NetBoxKitConfig[K]) => void;
+  onReplaceConfig: (next: NetBoxKitConfig) => void;
   onReset: () => void;
   onDownloadShortcutHtml: () => void;
   onInspectFile: (path: string) => void;
@@ -69,9 +69,9 @@ function ProtocolTile({
 }: {
   meta: ProtocolMeta;
   engine: 'Xray' | 'sing-box';
-  config: ArgoSbxConfig;
+  config: NetBoxKitConfig;
   error?: string;
-  onChange: <K extends keyof ArgoSbxConfig>(key: K, value: ArgoSbxConfig[K]) => void;
+  onChange: <K extends keyof NetBoxKitConfig>(key: K, value: NetBoxKitConfig[K]) => void;
 }) {
   const toggle = config[meta.key];
   return (
@@ -225,7 +225,7 @@ export function ShortcutSiteView({
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-baseline gap-2.5">
                 <h1 className="text-lg font-bold tracking-tight text-[#121c19] sm:text-xl">
-                  自控 ArgoSBX 命令工作台
+                  NetBoxKit 命令工作台
                 </h1>
                 <span className="font-mono text-xs font-medium text-[#0f766e]">
                   {activeProtoCount}/15 协议已启用
@@ -284,7 +284,7 @@ export function ShortcutSiteView({
               </div>
               <span className="text-[11px] text-[#697570]">
                 {hostMode === 'direct'
-                  ? '本应用已内置 /argosbx.sh 直链路由，脚本自包含且按命令行变量本地生成配置'
+                  ? '本应用已内置 /netbox.sh 直链路由，脚本自包含且按命令行变量本地生成配置'
                   : '只建一个公开仓库放进 22 个文件，同时获得一键命令 + 你的专属快捷网页（无需私有库）'}
               </span>
             </div>
@@ -300,10 +300,10 @@ export function ShortcutSiteView({
                   id="sc-repo-url"
                   type="url"
                   readOnly={hostMode === 'direct'}
-                  value={hostMode === 'direct' ? `${currentOrigin}/argosbx.sh` : config.repoUrl}
+                  value={hostMode === 'direct' ? `${currentOrigin}/netbox.sh` : config.repoUrl}
                   onChange={(e) => onChange('repoUrl', e.target.value)}
                   className={`${inputCls} font-mono ${hostMode === 'direct' ? 'border-[#b7dad3] bg-[#eef7f5] text-[#0f5c55]' : ''}`}
-                  placeholder="https://github.com/your-name/argosbx"
+                  placeholder="https://github.com/your-name/netboxkit"
                 />
                 {hostMode === 'github' && errors.repoUrl && (
                   <p className="mt-0.5 text-[11px] text-rose-700">{errors.repoUrl}</p>
@@ -856,13 +856,13 @@ export function ShortcutSiteView({
                 <p className="truncate">
                   当前直链：
                   <span className="ml-1 font-mono text-[#a7f3d0]">
-                    {hostMode === 'direct' ? `${currentOrigin}/argosbx.sh` : config.repoUrl}
+                    {hostMode === 'direct' ? `${currentOrigin}/netbox.sh` : config.repoUrl}
                   </span>
                 </p>
                 <p>
                   {hostMode === 'direct'
                     ? '外部 VPS 拉取预览地址若遇登录拦截，发布公开链接或切到「单一公开 GitHub 仓库」模式即可。'
-                    : '把 ZIP 里的 22 个文件传到你的单个公开仓库并开启 GitHub Pages，效果与原版完全一致。'}
+                    : '把 ZIP 里的 22 个文件传到你的单个公开仓库并开启 GitHub Pages，即可同时托管一键脚本与快捷网页。'}
                 </p>
               </div>
             </section>

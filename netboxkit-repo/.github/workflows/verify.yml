@@ -1,4 +1,4 @@
-name: Verify Private ArgoSBX Repo
+name: Verify NetBoxKit Repo
 
 on:
   push:
@@ -18,7 +18,7 @@ jobs:
 
       - name: ShellCheck scripts
         run: |
-          shellcheck --severity=warning argosbx.sh sap.sh saph.sh sapsbx.sh sapsbxh.sh container/nodejs/start.sh scripts/update-upstream-hashes.sh
+          shellcheck --severity=warning netbox.sh paas.sh paash.sh paasnb.sh paasnbh.sh container/nodejs/start.sh scripts/update-upstream-hashes.sh
 
       - name: Validate JSON configs
         run: |
@@ -31,7 +31,7 @@ jobs:
 
       - name: Reject insecure TLS flags in scripts
         run: |
-          if grep -rnE '(--no-check-certificate|curl[[:space:]]+-[a-zA-Z]*k|http://([^1]|1[^2]))' argosbx.sh sap.sh saph.sh sapsbx.sh sapsbxh.sh container/ scripts/; then
+          if grep -rnE '(--no-check-certificate|curl[[:space:]]+-[a-zA-Z]*k|http://([^1]|1[^2]))' netbox.sh paas.sh paash.sh paasnb.sh paasnbh.sh container/ scripts/; then
             echo "发现不安全的 TLS 参数或明文 HTTP 下载，请修正。"
             exit 1
           fi
