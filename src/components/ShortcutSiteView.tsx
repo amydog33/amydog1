@@ -23,12 +23,15 @@ import {
 } from '../types/netboxkit';
 import {
   QUICK_ACTIONS,
+  QUICK_PRESETS,
   buildOneClickCommand,
   buildQuickActionCommand,
+  collectEnvAssignments,
   isPlaceholderRepoUrl,
   parseOneClickCommand,
   type QuickAction,
 } from '../lib/commandBuilder';
+import { findDuplicatePorts } from '../lib/crypto';
 
 interface ShortcutSiteViewProps {
   config: NetBoxKitConfig;
@@ -65,25 +68,29 @@ function ProtocolTile({
   engine,
   config,
   error,
+  isDuplicate,
   onChange,
 }: {
   meta: ProtocolMeta;
   engine: 'Xray' | 'sing-box';
   config: NetBoxKitConfig;
   error?: string;
+  isDuplicate?: boolean;
   onChange: <K extends keyof NetBoxKitConfig>(key: K, value: NetBoxKitConfig[K]) => void;
 }) {
   const toggle = config[meta.key];
   return (
     <div
       className={`rounded-xl border p-3 transition-all ${
-        toggle.enabled
-          ? 'border-[#10b981]/55 bg-[#132620]'
-          : 'border-[#22312b] bg-[#0c1311] hover:border-[#2c4038]'
+        isDuplicate || error
+          ? 'border-rose-500/65 bg-rose-950/25'
+          : toggle.enabled
+            ? 'border-[#10b981]/55 bg-[#132620]'
+            : 'border-[#22312b] bg-[#0c1311] hover:border-[#2c4038]'
       }`}
     >
       <div className="flex items-start justify-between gap-2">
-        <label className="flex min-w-0 cursor-pointer items-start gap-2">
+        <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2">
           <input
             type="checkbox"
             checked={toggle.enabled}
@@ -98,10 +105,12 @@ function ProtocolTile({
             >
               {meta.label}
             </span>
-            <span className="mt-0.5 flex items-center gap-1.5 text-[10.5px]">
+            <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px]">
               <span className={keyCls}>{meta.key}</span>
               <span className="text-[#5f746b]">·</span>
               <span className="text-[#8fa39a]">{engine}</span>
+              <span className="text-[#5f746b]">·</span>
+              <span className="text-[#7e988d]">{meta.note}</span>
             </span>
           </span>
         </label>
@@ -109,28 +118,41 @@ function ProtocolTile({
 
       <div className="mt-2.5 flex items-center gap-1.5">
         <span className="shrink-0 whitespace-nowrap text-[10.5px] text-[#8fa39a]">端口</span>
-        <input
-          type="number"
-          min={1}
-          max={65535}
-          aria-label={`${meta.label} 端口`}
-          value={toggle.port > 0 ? toggle.port : ''}
-          placeholder={meta.placeholder}
-          onChange={(e) => {
-            const raw = e.target.value.trim();
-            const val = raw === '' ? 0 : Number(raw);
-            onChange(meta.key, {
-              ...toggle,
-              enabled: raw !== '' ? true : toggle.enabled,
-              port: Number.isFinite(val) ? val : 0,
-            });
-          }}
-          className={`w-full rounded-md border px-2 py-1 font-mono text-xs tabular-nums placeholder:text-[#5f746b] focus:border-[#10b981] focus:outline-none ${
-            toggle.enabled
-              ? 'border-[#10b981]/45 bg-[#080d0b] font-medium text-[#e8f0ec]'
-              : 'border-[#2c4038] bg-[#080d0b] text-[#c7d6cf]'
-          }`}
-        />
+        <div className="relative flex-1">
+          <input
+            type="number"
+            min={1}
+            max={65535}
+            aria-label={`${meta.label} 端口`}
+            value={toggle.port > 0 ? toggle.port : ''}
+            placeholder={meta.placeholder}
+            onChange={(e) => {
+              const raw = e.target.value.trim();
+              const val = raw === '' ? 0 : Number(raw);
+              onChange(meta.key, {
+                ...toggle,
+                enabled: raw !== '' ? true : toggle.enabled,
+                port: Number.isFinite(val) ? val : 0,
+              });
+            }}
+            className={`w-full rounded-md border px-2 py-1 pr-6 font-mono text-xs tabular-nums placeholder:text-[#5f746b] focus:border-[#10b981] focus:outline-none ${
+              toggle.enabled
+                ? 'border-[#10b981]/45 bg-[#080d0b] font-medium text-[#e8f0ec]'
+                : 'border-[#2c4038] bg-[#080d0b] text-[#c7d6cf]'
+            }`}
+          />
+          {toggle.port > 0 && (
+            <button
+              type="button"
+              aria-label={`清空 ${meta.label} 端口`}
+              title="清空端口并改为随机分配"
+              onClick={() => onChange(meta.key, { ...toggle, port: 0 })}
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded px-1 text-[11px] leading-none text-[#7b9288] transition-colors hover:text-[#e8f0ec]"
+            >
+              ×
+            </button>
+          )}
+        </div>
       </div>
       {error && <p className="mt-1 text-[10.5px] text-rose-400">{error}</p>}
     </div>
@@ -208,6 +230,17 @@ export function ShortcutSiteView({
   const activeXrayCount = XRAY_PROTOCOLS.filter((p) => config[p.key].enabled).length;
   const activeSingboxCount = SINGBOX_PROTOCOLS.filter((p) => config[p.key].enabled).length;
   const activeProtoCount = activeXrayCount + activeSingboxCount;
+  const duplicatePorts = useMemo(() => new Set(findDuplicatePorts(config)), [config]);
+  const envAssignments = useMemo(() => collectEnvAssignments(config), [config]);
+
+  const handleClearProtocols = () => {
+    const cleared = { ...config };
+    for (const p of [...XRAY_PROTOCOLS, ...SINGBOX_PROTOCOLS]) {
+      cleared[p.key] = { enabled: false, port: 0 };
+    }
+    onReplaceConfig(cleared);
+    onNotify('已清空全部已选协议与端口');
+  };
 
   const visibleProtocols = useMemo(() => {
     const xrayItems = XRAY_PROTOCOLS.map((meta) => ({ meta, engine: 'Xray' as const }));
@@ -393,6 +426,33 @@ export function ShortcutSiteView({
                 </div>
               </div>
 
+              <div className="mb-3.5 flex flex-wrap items-center gap-2 rounded-xl border border-[#22312b] bg-[#0c1311] px-3 py-2">
+                <span className="text-[11px] font-medium text-[#8fa39a]">快捷组合：</span>
+                {QUICK_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    title={preset.desc}
+                    onClick={() => {
+                      onReplaceConfig(preset.apply(config));
+                      onNotify(`已应用组合：${preset.label}`);
+                    }}
+                    className="rounded-md border border-[#2c4038] bg-[#121a17] px-2.5 py-1 text-[11px] font-medium text-[#d1e0d9] transition-colors hover:border-[#10b981]/60 hover:bg-[#132620] hover:text-[#6ee7b7]"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+                {activeProtoCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleClearProtocols}
+                    className="ml-auto rounded-md border border-[#2c4038] bg-transparent px-2.5 py-1 text-[11px] text-[#8fa39a] transition-colors hover:border-rose-500/40 hover:text-rose-300"
+                  >
+                    清空已选 ({activeProtoCount})
+                  </button>
+                )}
+              </div>
+
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
                 {visibleProtocols.map(({ meta, engine }) => (
                   <ProtocolTile
@@ -401,6 +461,11 @@ export function ShortcutSiteView({
                     engine={engine}
                     config={config}
                     error={errors[meta.key]}
+                    isDuplicate={
+                      config[meta.key].enabled &&
+                      config[meta.key].port > 0 &&
+                      duplicatePorts.has(config[meta.key].port)
+                    }
                     onChange={onChange}
                   />
                 ))}
@@ -471,7 +536,7 @@ export function ShortcutSiteView({
 
                 <div>
                   <label htmlFor="sc-name" className="mb-1 flex items-center justify-between text-xs font-medium text-[#c7d6cf]">
-                    <span>节点名称前缀</span>
+                    <span>节点名称</span>
                     <span className={keyCls}>name</span>
                   </label>
                   <input
@@ -479,7 +544,7 @@ export function ShortcutSiteView({
                     type="text"
                     value={config.nodeName}
                     onChange={(e) => onChange('nodeName', e.target.value)}
-                    placeholder="留空则默认协议名前缀"
+                    placeholder="输入则直接用作节点名（不加后缀）"
                     className={inputCls}
                   />
                 </div>
@@ -508,8 +573,15 @@ export function ShortcutSiteView({
                     id="sc-hyjpt"
                     type="text"
                     value={config.hyjpt}
-                    onChange={(e) => onChange('hyjpt', e.target.value)}
-                    placeholder="例：24500:24550 25000"
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      onReplaceConfig({
+                        ...config,
+                        hyjpt: val,
+                        hypt: val.trim() ? { ...config.hypt, enabled: true } : config.hypt,
+                      });
+                    }}
+                    placeholder="例：24500-24550（填后自动勾选 hypt）"
                     className={`${inputCls} font-mono`}
                   />
                   {errors.hyjpt && <p className="mt-0.5 text-[11px] text-rose-400">{errors.hyjpt}</p>}
@@ -610,7 +682,14 @@ export function ShortcutSiteView({
                       id="sc-subid"
                       type="text"
                       value={config.subId}
-                      onChange={(e) => onChange('subId', e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        onReplaceConfig({
+                          ...config,
+                          subId: val,
+                          subEnabled: val.trim() ? true : config.subEnabled,
+                        });
+                      }}
                       placeholder="留空则默认 UUID"
                       className={`${inputCls} font-mono`}
                     />
@@ -629,10 +708,12 @@ export function ShortcutSiteView({
                       value={config.subPort > 0 ? config.subPort : ''}
                       onChange={(e) => {
                         const raw = e.target.value.trim();
-                        onChange('subPort', raw === '' ? 0 : Number(raw) || 0);
-                        if (raw !== '' && !config.subEnabled) {
-                          onChange('subEnabled', true);
-                        }
+                        const port = raw === '' ? 0 : Number(raw) || 0;
+                        onReplaceConfig({
+                          ...config,
+                          subPort: port,
+                          subEnabled: raw !== '' ? true : config.subEnabled,
+                        });
                       }}
                       placeholder="留空默认 18080"
                       className={`${inputCls} font-mono tabular-nums`}
@@ -664,7 +745,18 @@ export function ShortcutSiteView({
                     <select
                       id="sc-argo"
                       value={config.argoMode}
-                      onChange={(e) => onChange('argoMode', e.target.value as ArgoMode)}
+                      onChange={(e) => {
+                        const nextMode = e.target.value as ArgoMode;
+                        const target = config.argoTarget;
+                        onReplaceConfig({
+                          ...config,
+                          argoMode: nextMode,
+                          [target]:
+                            nextMode !== 'off'
+                              ? { ...config[target], enabled: true }
+                              : config[target],
+                        });
+                      }}
                       className={selectCls}
                     >
                       <option value="off">关闭</option>
@@ -681,7 +773,17 @@ export function ShortcutSiteView({
                     <select
                       id="sc-argo-target"
                       value={config.argoTarget}
-                      onChange={(e) => onChange('argoTarget', e.target.value as ArgoTarget)}
+                      onChange={(e) => {
+                        const nextTarget = e.target.value as ArgoTarget;
+                        onReplaceConfig({
+                          ...config,
+                          argoTarget: nextTarget,
+                          [nextTarget]:
+                            config.argoMode !== 'off'
+                              ? { ...config[nextTarget], enabled: true }
+                              : config[nextTarget],
+                        });
+                      }}
                       className={selectCls}
                     >
                       <option value="vmpt">vmpt（VMess-WS）</option>
@@ -699,7 +801,16 @@ export function ShortcutSiteView({
                       id="sc-agn"
                       type="text"
                       value={config.argoDomain}
-                      onChange={(e) => onChange('argoDomain', e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const target = config.argoTarget;
+                        onReplaceConfig({
+                          ...config,
+                          argoDomain: val,
+                          argoMode: val.trim() ? 'fixed' : config.argoMode,
+                          [target]: val.trim() ? { ...config[target], enabled: true } : config[target],
+                        });
+                      }}
                       placeholder="Zero Trust 已绑定子域名"
                       className={`${inputCls} font-mono`}
                     />
@@ -714,7 +825,16 @@ export function ShortcutSiteView({
                       id="sc-agk"
                       type="password"
                       value={config.argoToken}
-                      onChange={(e) => onChange('argoToken', e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const target = config.argoTarget;
+                        onReplaceConfig({
+                          ...config,
+                          argoToken: val,
+                          argoMode: val.trim() ? 'fixed' : config.argoMode,
+                          [target]: val.trim() ? { ...config[target], enabled: true } : config[target],
+                        });
+                      }}
                       placeholder="建议仅在 SSH 中临时传入"
                       className={`${inputCls} font-mono`}
                     />
@@ -797,7 +917,23 @@ export function ShortcutSiteView({
                 className="mt-3 w-full resize-y rounded-xl border border-[#2b3f39] bg-[#0d1412] p-3 font-mono text-[11.5px] leading-relaxed text-[#a7f3d0] focus:border-[#14b8a6] focus:outline-none"
               />
 
-              <div className="mt-3 grid grid-cols-[1fr_auto_auto] gap-2">
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8ea39a]">
+                <span>
+                  当前参数：<strong className="font-mono text-[#6ee7b7]">{envAssignments.length}</strong> 项
+                  {activeProtoCount > 0 ? ` · ${activeProtoCount} 协议` : ' · 全默认留空'}
+                </span>
+                {envAssignments.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => handleCopyCommand(envAssignments.join(' '), '已复制环境变量前缀')}
+                    className="font-mono text-[11px] text-[#6ee7b7] hover:underline"
+                  >
+                    仅复制变量
+                  </button>
+                )}
+              </div>
+
+              <div className="mt-2.5 grid grid-cols-[1fr_auto_auto] gap-2">
                 <button
                   type="button"
                   onClick={() => handleCopyCommand()}

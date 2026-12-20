@@ -184,8 +184,8 @@ export const DEFAULT_CONFIG: NetBoxKitConfig = {
   ippz: 'auto',
   openAllPorts: false,
 
-  xrayVersion: 'v26.10.31',
-  singboxVersion: 'v1.13.0',
+  xrayVersion: 'v26.11.9',
+  singboxVersion: 'v1.14.0',
   cloudflaredVersion: '2026.9.3',
   wgcfVersion: 'v2.2.32',
 
@@ -256,23 +256,23 @@ export const ALL_PROTOCOL_KEYS: ProtocolKey[] = [
 ];
 
 export const XRAY_PROTOCOLS: ProtocolMeta[] = [
-  { key: 'vlpt', label: 'Vless-tcp-reality-vision-enc', core: 'Xray', placeholder: '留空则随机端口', note: '直连推荐 · Vision' },
-  { key: 'xhpt', label: 'Vless-xhttp-reality-vision-enc', core: 'Xray', placeholder: '留空则随机端口', note: '抗干扰 · Reality' },
-  { key: 'vxpt', label: 'Vless-xhttp-vision-enc', core: 'Xray', placeholder: '留空则随机端口（Argo/回源）', note: '可反代 / Argo' },
-  { key: 'vwpt', label: 'Vless-ws-enc', core: 'Xray', placeholder: '留空则随机端口（Argo固定隧道同端口）', note: '可反代 / Argo' },
-  { key: 'xupt', label: 'Vless-xhttp-tls-UDP', core: 'Xray', placeholder: '留空则随机端口', note: 'HTTP/3 UDP' },
-  { key: 'xcpt', label: 'Vless-xhttp-tls-TCP/UDP', core: 'Xray', placeholder: '留空则随机端口（443+域名证书可用）', note: '双传输 TLS' },
+  { key: 'vlpt', label: 'Vless-tcp-reality-vision-enc', core: 'Xray', placeholder: '留空则随机端口', note: '直连推荐 · 免域名' },
+  { key: 'xhpt', label: 'Vless-xhttp-reality-vision-enc', core: 'Xray', placeholder: '留空则随机端口', note: '抗干扰 · 免域名' },
+  { key: 'vxpt', label: 'Vless-xhttp-vision-enc', core: 'Xray', placeholder: '留空则随机端口（直连或 Argo）', note: '直连 / Argo 回源' },
+  { key: 'vwpt', label: 'Vless-ws-enc', core: 'Xray', placeholder: '留空则随机端口（直连或 Argo）', note: '直连 / Argo 回源' },
+  { key: 'xupt', label: 'Vless-xhttp-tls-UDP', core: 'Xray', placeholder: '留空则随机端口', note: 'HTTP/3 UDP · 自签TLS' },
+  { key: 'xcpt', label: 'Vless-xhttp-tls-TCP/UDP', core: 'Xray', placeholder: '留空则随机端口（443+域名可用）', note: '双传输 · 自签TLS' },
 ];
 
 export const SINGBOX_PROTOCOLS: ProtocolMeta[] = [
-  { key: 'vmpt', label: 'Vmess-ws', core: 'sing-box', placeholder: '留空则随机端口（Argo固定隧道同端口）', note: 'Argo 默认兼容性佳' },
+  { key: 'vmpt', label: 'Vmess-ws', core: 'sing-box', placeholder: '留空则随机端口（直连或 Argo）', note: '直连 / Argo 推荐' },
   { key: 'hypt', label: 'Hysteria2', core: 'sing-box', placeholder: '留空则随机端口', note: 'UDP 高速 · 跳跃端口' },
   { key: 'tupt', label: 'Tuic', core: 'sing-box', placeholder: '留空则随机端口', note: 'QUIC · BBR' },
-  { key: 'anpt', label: 'AnyTLS', core: 'sing-box', placeholder: '留空则随机端口', note: '轻量伪装 TLS' },
-  { key: 'snpt', label: 'Snell-v6', core: 'sing-box', placeholder: '留空则随机端口', note: 'Snell 协议兼容' },
-  { key: 'nvpt', label: 'Naiveproxy', core: 'sing-box', placeholder: '需域名 IP 证书 TLS，留空则随机端口', note: 'HTTPS 伪装' },
+  { key: 'anpt', label: 'AnyTLS', core: 'sing-box', placeholder: '留空则随机端口', note: '轻量伪装 · TLS' },
+  { key: 'snpt', label: 'Snell-v6', core: 'sing-box', placeholder: '留空则随机端口', note: 'Snell v6 原生入站' },
+  { key: 'nvpt', label: 'Naiveproxy', core: 'sing-box', placeholder: '留空则随机端口（TCP+UDP）', note: 'HTTPS 伪装 · 自签/域名' },
   { key: 'arpt', label: 'Any-reality', core: 'sing-box', placeholder: '留空则随机端口', note: 'AnyTLS + Reality' },
-  { key: 'sspt', label: 'Shadowsocks-2022', core: 'sing-box', placeholder: '留空则随机端口', note: 'AEAD-2022' },
+  { key: 'sspt', label: 'Shadowsocks-2022', core: 'sing-box', placeholder: '留空则随机端口', note: 'AEAD-2022 · TCP+UDP' },
   { key: 'sopt', label: 'Socks5', core: 'sing-box', placeholder: '留空则随机端口（默认仅 127.0.0.1）', note: '仅 127.0.0.1 回环' },
 ];
 

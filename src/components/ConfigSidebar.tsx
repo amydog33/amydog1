@@ -498,7 +498,7 @@ export function ConfigSidebar({
             <div className="grid grid-cols-2 gap-2.5">
               <div>
                 <label htmlFor="cfg-name" className="mb-1 block text-[11px] font-medium text-slate-700">
-                  节点名前缀 (name)
+                  节点名称 (name)
                 </label>
                 <input
                   id="cfg-name"

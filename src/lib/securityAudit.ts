@@ -148,7 +148,7 @@ export function runSecurityAudit(config: NetBoxKitConfig, files: GeneratedFile[]
           : config.openAllPorts
             ? '已开启 oap=yes（开放所有系统端口），建议仅在隔离环境使用'
             : '已启用的全部端口互不冲突',
-      detail: 'VLESS/VMess 回源、SOCKS5 与本地订阅端口均默认仅绑定 127.0.0.1，避免直接暴露公网。',
+      detail: 'Argo 开启时对应回源端口仅绑定 127.0.0.1；SOCKS5 与本地订阅端口始终仅监听 127.0.0.1，避免直接暴露公网。',
       affectedFiles: ['xray/config.json', 'sing-box/config.json'],
     },
     {
@@ -223,6 +223,6 @@ export const BBS29_COMPARISON_ROWS: ComparisonRow[] = [
   {
     dimension: '版本可控性',
     riskyPattern: '无版本锁定，脚本静默更新可能引入非预期改动',
-    privateSolution: '锁定 Xray v26.10.31、sing-box v1.13.0、cloudflared 2026.9.3 与 wgcf v2.2.32',
+    privateSolution: '锁定 Xray v26.11.9、sing-box v1.14.0、cloudflared 2026.9.3 与 wgcf v2.2.32',
   },
 ];

@@ -17,6 +17,60 @@ export interface QuickActionMeta {
   hint: string;
 }
 
+export interface QuickPreset {
+  id: 'direct-dual' | 'cdn-argo' | 'reality-suite' | 'xray-all';
+  label: string;
+  desc: string;
+  apply: (base: NetBoxKitConfig) => NetBoxKitConfig;
+}
+
+export const QUICK_PRESETS: QuickPreset[] = [
+  {
+    id: 'direct-dual',
+    label: '直连双拼 (Reality + HY2)',
+    desc: '启用 xhpt + hypt（部署自动分配随机端口）',
+    apply: (base) => ({
+      ...base,
+      xhpt: { ...base.xhpt, enabled: true },
+      hypt: { ...base.hypt, enabled: true },
+    }),
+  },
+  {
+    id: 'cdn-argo',
+    label: 'Argo 防失联 (VMess + 临时隧道)',
+    desc: '启用 vmpt 并开启 Argo 临时隧道',
+    apply: (base) => ({
+      ...base,
+      vmpt: { ...base.vmpt, enabled: true },
+      argoMode: base.argoMode === 'off' ? 'temp' : base.argoMode,
+      argoTarget: 'vmpt',
+    }),
+  },
+  {
+    id: 'reality-suite',
+    label: '双核抗封锁 (VLESS + AnyTLS Reality)',
+    desc: '启用 vlpt + xhpt + arpt',
+    apply: (base) => ({
+      ...base,
+      vlpt: { ...base.vlpt, enabled: true },
+      xhpt: { ...base.xhpt, enabled: true },
+      arpt: { ...base.arpt, enabled: true },
+    }),
+  },
+  {
+    id: 'xray-all',
+    label: '经典直连四件套',
+    desc: '启用 vlpt + hypt + tupt + sspt',
+    apply: (base) => ({
+      ...base,
+      vlpt: { ...base.vlpt, enabled: true },
+      hypt: { ...base.hypt, enabled: true },
+      tupt: { ...base.tupt, enabled: true },
+      sspt: { ...base.sspt, enabled: true },
+    }),
+  },
+];
+
 export const QUICK_ACTIONS: QuickActionMeta[] = [
   { id: 'list', label: '节点显示命令：list', hint: '查看全部已部署节点与订阅链接' },
   { id: 'del', label: '卸载脚本命令：del', hint: '停止服务并清理全部配置' },
@@ -156,7 +210,47 @@ export function parseOneClickCommand(rawInput: string, base: NetBoxKitConfig): {
     pairs.push([m[1], m[2] ?? m[3] ?? m[4] ?? '']);
   }
 
-  const hasAnyProtocol = pairs.some(([k]) => (ALL_PROTOCOL_KEYS as string[]).includes(k));
+  const PROTOCOL_ALIASES: Record<string, ProtocolKey> = {
+    vlpt: 'vlpt',
+    vless: 'vlpt',
+    vl_pt: 'vlpt',
+    xhpt: 'xhpt',
+    xhttp: 'xhpt',
+    xh_pt: 'xhpt',
+    vxpt: 'vxpt',
+    vless_xhttp: 'vxpt',
+    vwpt: 'vwpt',
+    vlws: 'vwpt',
+    vless_ws: 'vwpt',
+    xupt: 'xupt',
+    xcpt: 'xcpt',
+    vmpt: 'vmpt',
+    vmess: 'vmpt',
+    vm_pt: 'vmpt',
+    hypt: 'hypt',
+    hy2: 'hypt',
+    hysteria2: 'hypt',
+    tupt: 'tupt',
+    tuic: 'tupt',
+    anpt: 'anpt',
+    anytls: 'anpt',
+    snpt: 'snpt',
+    snell: 'snpt',
+    nvpt: 'nvpt',
+    naive: 'nvpt',
+    arpt: 'arpt',
+    any_reality: 'arpt',
+    sspt: 'sspt',
+    ss: 'sspt',
+    ss2022: 'sspt',
+    sopt: 'sopt',
+    socks: 'sopt',
+    socks5: 'sopt',
+  };
+
+  const resolveAliasKey = (k: string): ProtocolKey | undefined => PROTOCOL_ALIASES[k];
+
+  const hasAnyProtocol = pairs.some(([k]) => Boolean(resolveAliasKey(k.toLowerCase())));
   if (hasAnyProtocol) {
     for (const k of ALL_PROTOCOL_KEYS) {
       next[k] = { ...next[k], enabled: false };
@@ -166,14 +260,14 @@ export function parseOneClickCommand(rawInput: string, base: NetBoxKitConfig): {
   for (const [rawKey, rawVal] of pairs) {
     const key = rawKey.toLowerCase();
     const val = rawVal.trim();
+    const mappedProto = resolveAliasKey(key);
 
-    if ((ALL_PROTOCOL_KEYS as string[]).includes(key)) {
-      const pKey = key as ProtocolKey;
+    if (mappedProto) {
       const num = Number(val);
       if (val && validatePort(num)) {
-        next[pKey] = { enabled: true, port: num };
+        next[mappedProto] = { enabled: true, port: num };
       } else {
-        next[pKey] = { ...next[pKey], enabled: true };
+        next[mappedProto] = { ...next[mappedProto], enabled: true };
       }
       matchedCount += 1;
       continue;
@@ -186,6 +280,7 @@ export function parseOneClickCommand(rawInput: string, base: NetBoxKitConfig): {
         break;
       case 'reym':
       case 'ym_vl_re':
+      case 'sni':
         if (val) {
           next.reym = val;
           matchedCount += 1;
@@ -193,6 +288,7 @@ export function parseOneClickCommand(rawInput: string, base: NetBoxKitConfig): {
         break;
       case 'hyjpt':
         next.hyjpt = val;
+        if (val) next.hypt = { ...next.hypt, enabled: true };
         matchedCount += 1;
         break;
       case 'cdnym':

@@ -12,7 +12,7 @@
 - 暂未启用入站协议
 - Cloudflare Argo：`off`（回源 `vmpt` · 传输 `http2`）
 - WARP 出站组合：`local`（默认 服务器本地IP出站）
-- 官方锁定版本：Xray `v26.10.31` · sing-box `v1.13.0` · cloudflared `2026.9.3` · wgcf `v2.2.32`
+- 官方锁定版本：Xray `v26.11.9` · sing-box `v1.14.0` · cloudflared `2026.9.3` · wgcf `v2.2.32`
 
 ## 一键无交互部署（VPS）
 

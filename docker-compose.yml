@@ -1,7 +1,7 @@
 # 完全自控 Docker Compose（仅使用官方镜像 / 本地 Dockerfile 构建，拒绝第三方打包镜像）
 services:
   xray:
-    image: ghcr.io/xtls/xray-core:v26.10.31
+    image: ghcr.io/xtls/xray-core:v26.11.9
     container_name: netboxkit-xray
     restart: unless-stopped
     read_only: true
@@ -14,7 +14,7 @@ services:
 
 
   sing-box:
-    image: ghcr.io/sagernet/sing-box:v1.13.0
+    image: ghcr.io/sagernet/sing-box:v1.14.0
     container_name: netboxkit-singbox
     restart: unless-stopped
     read_only: true

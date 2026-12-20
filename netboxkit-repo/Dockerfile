@@ -2,9 +2,9 @@
 FROM alpine:3.21
 
 ARG TARGETARCH=amd64
-ENV XRAY_VERSION="v26.10.31" \
-    SINGBOX_VERSION="v1.13.0" \
-    SINGBOX_VER_NUM="1.13.0" \
+ENV XRAY_VERSION="v26.11.9" \
+    SINGBOX_VERSION="v1.14.0" \
+    SINGBOX_VER_NUM="1.14.0" \
     CLOUDFLARED_VERSION="2026.9.3"
 
 RUN apk add --no-cache ca-certificates curl jq tar unzip tzdata \

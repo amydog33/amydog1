@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  QUICK_PRESETS,
   buildOneClickCommand,
   buildQuickActionCommand,
   parseOneClickCommand,
@@ -295,6 +296,84 @@ test('DEFAULT_CONFIG starts completely blank and generated files use dark theme 
   assert.ok(sh.includes('tolower($0)'));
   assert.ok(sh.includes('_fw_allow_port'));
   assert.ok(sh.includes('systemctl restart netboxkit-xray.service'));
+  assert.ok(sh.includes('_node_label'));
   assert.equal(sh.includes('PYEOF'), false);
+
+  // Custom nodeName must appear verbatim without protocol suffix in generated templates
+  const namedFiles = generateAllFiles({
+    ...DEFAULT_CONFIG,
+    nodeName: '暴击团',
+    xhpt: { enabled: true, port: 32312 },
+    vmpt: { enabled: true, port: 8003 },
+  });
+  const namedLinks = namedFiles.find((f) => f.path === 'sub-links.txt')!.content;
+  assert.ok(namedLinks.includes(`#${encodeURIComponent('暴击团')}\n`));
+  assert.equal(namedLinks.includes('-xh-reality'), false);
+  const vmessLine = namedLinks.split('\n').find((l) => l.startsWith('vmess://'))!;
+  const vmObj = JSON.parse(Buffer.from(vmessLine.replace(/^vmess:\/\//, ''), 'base64').toString('utf8'));
+  assert.equal(vmObj.ps, '暴击团');
 });
+
+test('command parser accepts mainstream protocol aliases and presets work cleanly', () => {
+  const parsed = parseOneClickCommand(
+    'vless="443" hy2="24443" hyjpt="24500-24550" vmess="8003" snell="27441" socks5="1080" sni="www.apple.com" bash <(curl -fsSL https://example.com/netbox.sh)',
+    DEFAULT_CONFIG,
+  );
+  assert.equal(parsed.config.vlpt.enabled, true);
+  assert.equal(parsed.config.vlpt.port, 443);
+  assert.equal(parsed.config.hypt.enabled, true);
+  assert.equal(parsed.config.hypt.port, 24443);
+  assert.equal(parsed.config.hyjpt, '24500-24550');
+  assert.equal(parsed.config.vmpt.enabled, true);
+  assert.equal(parsed.config.snpt.enabled, true);
+  assert.equal(parsed.config.sopt.enabled, true);
+  assert.equal(parsed.config.reym, 'www.apple.com');
+
+  const dual = QUICK_PRESETS.find((p) => p.id === 'direct-dual')!.apply(DEFAULT_CONFIG);
+  assert.equal(dual.xhpt.enabled, true);
+  assert.equal(dual.hypt.enabled, true);
+
+  const argoPreset = QUICK_PRESETS.find((p) => p.id === 'cdn-argo')!.apply(DEFAULT_CONFIG);
+  assert.equal(argoPreset.vmpt.enabled, true);
+  assert.equal(argoPreset.argoMode, 'temp');
+  assert.equal(argoPreset.argoTarget, 'vmpt');
+});
+
+test('direct mode binds 0.0.0.0/:: and generates compatible URIs for all 15 protocols', () => {
+  assert.equal(DEFAULT_CONFIG.singboxVersion, 'v1.14.0');
+  assert.equal(DEFAULT_CONFIG.xrayVersion, 'v26.11.9');
+
+  const cfg = {
+    ...DEFAULT_CONFIG,
+    argoMode: 'off' as const,
+    vxpt: { enabled: true, port: 8001 },
+    vwpt: { enabled: true, port: 8002 },
+    xupt: { enabled: true, port: 8444 },
+    xcpt: { enabled: true, port: 8445 },
+    vmpt: { enabled: true, port: 8003 },
+    hypt: { enabled: true, port: 24443 },
+    hyjpt: '24500:24550 25000',
+    anpt: { enabled: true, port: 27440 },
+    snpt: { enabled: true, port: 27441 },
+    arpt: { enabled: true, port: 27443 },
+    sopt: { enabled: true, port: 1080 },
+  };
+  const files = generateAllFiles(cfg);
+  const xray = JSON.parse(files.find((f) => f.path === 'xray/config.json')!.content);
+  assert.equal(xray.inbounds.find((i: { tag: string }) => i.tag === 'in-vxpt-xhttp').listen, '0.0.0.0');
+  assert.equal(xray.inbounds.find((i: { tag: string }) => i.tag === 'in-vwpt-ws').listen, '0.0.0.0');
+
+  const sb = JSON.parse(files.find((f) => f.path === 'sing-box/config.json')!.content);
+  assert.equal(sb.inbounds.find((i: { tag: string }) => i.tag === 'in-vmpt-ws').listen, '::');
+  assert.equal(sb.inbounds.find((i: { tag: string }) => i.tag === 'in-snpt-snell-v6').mode, 'default');
+  assert.equal(sb.inbounds.find((i: { tag: string }) => i.tag === 'in-anpt-anytls').users[0].name, 'user');
+
+  const links = files.find((f) => f.path === 'sub-links.txt')!.content;
+  assert.ok(links.includes('security=none&type=xhttp'));
+  assert.ok(links.includes('security=none&type=ws'));
+  assert.ok(links.includes('allowInsecure=1'));
+  assert.ok(links.includes('mport=24500-24550%2C25000'));
+  assert.ok(links.includes('socks5://127.0.0.1:1080'));
+});
+
 

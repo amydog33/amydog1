@@ -24,28 +24,31 @@ export function buildStandaloneShortcutHtml(config: NetBoxKitConfig): string {
   const repoUrl = escapeHtml(config.repoUrl.trim());
   const scriptUrl = escapeHtml(`${rawBase}/netbox.sh`);
 
-  const renderTile = (p: (typeof XRAY_PROTOCOLS)[number], engine: string) => `          <div class="tile${config[p.key].enabled ? ' is-on' : ''}" data-tile="${p.key}">
+  const renderTile = (p: (typeof XRAY_PROTOCOLS)[number], engine: 'xray' | 'singbox', engineLabel: string) => `          <div class="tile${config[p.key].enabled ? ' is-on' : ''}" data-tile="${p.key}" data-engine="${engine}">
             <label class="tile-head">
               <input type="checkbox" data-proto="${p.key}"${config[p.key].enabled ? ' checked' : ''} />
               <span class="tile-meta">
                 <span class="tile-name">${escapeHtml(p.label)}</span>
-                <span class="tile-sub"><span class="key">${p.key}</span> · ${engine}</span>
+                <span class="tile-sub"><span class="key">${p.key}</span> · ${engineLabel} · <span class="note">${escapeHtml(p.note)}</span></span>
               </span>
             </label>
             <div class="tile-port">
               <span>端口</span>
-              <input type="text" class="port-in" data-port="${p.key}" value="${config[p.key].enabled && config[p.key].port > 0 ? config[p.key].port : ''}" placeholder="${escapeHtml(p.placeholder)}" />
+              <div class="port-wrap">
+                <input type="number" min="1" max="65535" class="port-in" data-port="${p.key}" value="${config[p.key].enabled && config[p.key].port > 0 ? config[p.key].port : ''}" placeholder="${escapeHtml(p.placeholder)}" />
+                <button type="button" class="port-clear" data-clear="${p.key}" title="清空端口改为随机">×</button>
+              </div>
             </div>
           </div>`;
 
-  const xrayRows = XRAY_PROTOCOLS.map((p) => renderTile(p, 'Xray')).join('\n');
-  const sbRows = SINGBOX_PROTOCOLS.map((p) => renderTile(p, 'sing-box')).join('\n');
+  const xrayRows = XRAY_PROTOCOLS.map((p) => renderTile(p, 'xray', 'Xray')).join('\n');
+  const sbRows = SINGBOX_PROTOCOLS.map((p) => renderTile(p, 'singbox', 'sing-box')).join('\n');
 
   const warpOpts = WARP_COMBO_OPTIONS.map(
     (o) => `            <option value="${o.value}"${config.warpMode === o.value ? ' selected' : ''}>${escapeHtml(o.label)}</option>`,
   ).join('\n');
 
-  const argoTargetVal = config.argoMode === 'off' ? '' : config.argoTarget;
+  const argoTargetVal = config.argoMode === 'off' ? 'vmpt' : config.argoTarget;
   const subPortVal = config.subPort > 0 ? String(config.subPort) : '';
 
   return `<!doctype html>
@@ -75,6 +78,8 @@ export function buildStandaloneShortcutHtml(config: NetBoxKitConfig): string {
       --console-border: #243830;
       --console-ink: #e6efe9;
       --console-mint: #6ee7b7;
+      --danger-border: rgba(244, 63, 94, 0.65);
+      --danger-bg: rgba(76, 5, 25, 0.35);
     }
     * { box-sizing: border-box; }
     body {
@@ -105,13 +110,40 @@ export function buildStandaloneShortcutHtml(config: NetBoxKitConfig): string {
       border: 1px solid var(--accent-border); border-radius: 8px; padding: 5px 10px;
     }
     .layout { display: grid; grid-template-columns: 1fr; gap: 18px; }
-    @media (min-width: 1024px) { .layout { grid-template-columns: minmax(0, 1fr) 400px; align-items: start; } }
+    @media (min-width: 1024px) { .layout { grid-template-columns: minmax(0, 1fr) 410px; align-items: start; } }
     .left { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
     .card {
       background: var(--paper); border: 1px solid var(--border); border-radius: 16px; padding: 18px 20px;
     }
+    .card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
     .card h2 { margin: 0 0 4px; font-size: 15px; font-weight: 700; color: var(--ink); }
-    .desc { margin: 0 0 14px; font-size: 12px; color: var(--muted); }
+    .desc { margin: 0; font-size: 12px; color: var(--muted); }
+    .tabs {
+      display: inline-flex; background: var(--paper-soft); border: 1px solid var(--border-strong);
+      border-radius: 8px; padding: 2px; gap: 2px;
+    }
+    .tab-btn {
+      border: 0; background: transparent; color: var(--muted); font-size: 11.5px; font-weight: 500;
+      padding: 5px 10px; border-radius: 6px; cursor: pointer;
+    }
+    .tab-btn.active { background: var(--accent); color: #05221a; font-weight: 700; }
+    .preset-bar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px;
+      padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--paper-soft);
+    }
+    .preset-label { font-size: 11px; color: var(--muted); font-weight: 500; margin-right: 2px; }
+    .preset-btn {
+      border: 1px solid var(--border-strong); background: var(--paper); color: #d1e0d9;
+      border-radius: 6px; padding: 4px 9px; font-size: 11px; font-weight: 500; cursor: pointer;
+      transition: border-color .15s, background .15s, color .15s;
+    }
+    .preset-btn:hover { border-color: var(--accent-border); background: var(--accent-soft); color: var(--console-mint); }
+    .preset-clear {
+      margin-left: auto; border: 1px solid var(--border-strong); background: transparent; color: var(--muted);
+      border-radius: 6px; padding: 4px 9px; font-size: 11px; cursor: pointer; display: none;
+    }
+    .preset-clear.show { display: inline-flex; }
+    .preset-clear:hover { border-color: var(--danger-border); color: #fda4af; }
     .proto-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
     @media (min-width: 600px) { .proto-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (min-width: 1240px) { .proto-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -119,29 +151,45 @@ export function buildStandaloneShortcutHtml(config: NetBoxKitConfig): string {
       border: 1px solid var(--border); background: var(--paper-soft); border-radius: 12px; padding: 11px 12px;
       transition: border-color .15s, background .15s;
     }
+    .tile.hidden { display: none; }
     .tile:hover { border-color: var(--border-strong); }
     .tile.is-on { border-color: var(--accent-border); background: var(--accent-soft); }
+    .tile.is-err { border-color: var(--danger-border); background: var(--danger-bg); }
     .tile-head { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
     .tile-head input[type="checkbox"] { margin-top: 2px; accent-color: var(--accent); flex-shrink: 0; }
     .tile-meta { min-width: 0; }
     .tile-name { display: block; font-size: 12.5px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .tile-sub { display: block; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+    .tile-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+    .tile-sub .note { color: #7e988d; }
     .key { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; color: var(--console-mint); }
     .tile-port { display: flex; align-items: center; gap: 6px; margin-top: 9px; font-size: 11px; color: var(--muted); }
     .tile-port > span { flex-shrink: 0; white-space: nowrap; }
+    .port-wrap { position: relative; flex: 1; }
     .port-in {
-      width: 100%; padding: 5px 8px; border-radius: 7px; border: 1px solid var(--border-strong);
+      width: 100%; padding: 5px 22px 5px 8px; border-radius: 7px; border: 1px solid var(--border-strong);
       background: var(--console-well); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--ink);
     }
+    .port-clear {
+      position: absolute; right: 5px; top: 50%; transform: translateY(-50%);
+      border: 0; background: transparent; color: #7b9288; font-size: 13px; line-height: 1; cursor: pointer; display: none;
+    }
+    .port-wrap.has-val .port-clear { display: block; }
+    .port-clear:hover { color: var(--ink); }
     .port-in::placeholder, .input::placeholder, textarea::placeholder { color: #5f746b; }
     .port-in:focus, .input:focus, .select:focus { outline: none; border-color: var(--accent); }
-    .fields-2 { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    .dup-warn {
+      display: none; margin-top: 12px; padding: 8px 12px; border-radius: 8px;
+      border: 1px solid var(--danger-border); background: var(--danger-bg); color: #fecdd3; font-size: 12px;
+    }
+    .dup-warn.show { display: block; }
+    .fields-2 { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 12px; }
     @media (min-width: 640px) { .fields-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     .span-2 { grid-column: 1 / -1; }
     .field label {
       display: flex; align-items: center; justify-content: space-between;
       font-size: 12px; font-weight: 500; color: #c7d6cf; margin-bottom: 4px;
     }
+    .in-row { display: flex; gap: 6px; }
     .input, .select {
       width: 100%; background: var(--paper-soft); border: 1px solid var(--border-strong);
       border-radius: 8px; padding: 7px 10px; color: var(--ink); font-size: 12.5px;
@@ -166,7 +214,7 @@ export function buildStandaloneShortcutHtml(config: NetBoxKitConfig): string {
     }
     .radios input { display: none; }
     .radios label:has(input:checked) { background: var(--accent); color: #05221a; font-weight: 700; }
-    .console-desc { margin: 8px 0 12px; font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+    .console-desc { margin: 8px 0 10px; font-size: 11.5px; color: var(--muted); line-height: 1.5; }
     textarea {
       width: 100%; min-height: 138px; resize: vertical;
       background: var(--console-well); border: 1px solid var(--console-border); border-radius: 10px;
@@ -174,12 +222,22 @@ export function buildStandaloneShortcutHtml(config: NetBoxKitConfig): string {
       font-size: 11.5px; line-height: 1.55; color: var(--console-mint); outline: none;
     }
     textarea:focus { border-color: var(--accent); }
-    .actions { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 10px; }
+    .cmd-meta {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-top: 8px; font-size: 11px; color: var(--muted);
+    }
+    .link-btn {
+      border: 0; background: transparent; color: var(--console-mint); font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px; cursor: pointer; padding: 0; display: none;
+    }
+    .link-btn.show { display: inline; }
+    .link-btn:hover { text-decoration: underline; }
+    .actions { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; margin-top: 8px; }
     .btn {
       display: inline-flex; align-items: center; justify-content: center;
-      padding: 8px 14px; border-radius: 8px; border: 1px solid var(--console-border);
-      background: #17231f; color: #dbe8e1; font-size: 12.5px; font-weight: 500; cursor: pointer;
-      transition: background .15s, border-color .15s;
+      padding: 8px 12px; border-radius: 8px; border: 1px solid var(--console-border);
+      background: #17231f; color: #dbe8e1; font-size: 12px; font-weight: 500; cursor: pointer;
+      transition: background .15s, border-color .15s; white-space: nowrap;
     }
     .btn:hover { background: #1f302a; border-color: #365047; }
     .btn-primary { background: var(--accent); border-color: var(--accent); color: #05221a; font-weight: 700; }
@@ -216,7 +274,7 @@ export function buildStandaloneShortcutHtml(config: NetBoxKitConfig): string {
         <span class="mark">&gt;_</span>
         <div>
           <h1>NetBoxKit 命令工作台</h1>
-          <p>单一公开 GitHub 仓库托管 · 强制 HTTPS TLS 1.2+ · 零第三方作者域名依赖</p>
+          <p>单一公开 GitHub 仓库托管 · 15 协议全兼容 · 强制 HTTPS TLS 1.2+</p>
         </div>
       </div>
       <div class="hero-meta">命令别名: ${alias}</div>
@@ -225,12 +283,32 @@ export function buildStandaloneShortcutHtml(config: NetBoxKitConfig): string {
     <div class="layout">
       <div class="left">
         <div class="card">
-          <h2>代理协议矩阵（6 Xray + 9 sing-box）</h2>
-          <p class="desc">默认全部留空未勾选；直接填端口即自动勾选（仅勾选留空则部署时自动分配随机端口）。</p>
+          <div class="card-head">
+            <div>
+              <h2>代理协议矩阵（6 Xray + 9 sing-box）</h2>
+              <p class="desc">默认全部留空未勾选；直接填端口即自动勾选（仅勾选留空则部署时自动分配随机端口）。</p>
+            </div>
+            <div class="tabs">
+              <button type="button" class="tab-btn active" data-filter="all">全部 (<span id="cnt-all">0</span>/15)</button>
+              <button type="button" class="tab-btn" data-filter="xray">Xray (<span id="cnt-xray">0</span>/6)</button>
+              <button type="button" class="tab-btn" data-filter="singbox">sing-box (<span id="cnt-sb">0</span>/9)</button>
+            </div>
+          </div>
+
+          <div class="preset-bar">
+            <span class="preset-label">快捷组合：</span>
+            <button type="button" class="preset-btn" data-preset="direct-dual">直连双拼 (Reality + HY2)</button>
+            <button type="button" class="preset-btn" data-preset="cdn-argo">Argo 防失联 (VMess + 临时隧道)</button>
+            <button type="button" class="preset-btn" data-preset="reality-suite">双核抗封锁 (VLESS + AnyTLS Reality)</button>
+            <button type="button" class="preset-btn" data-preset="classic-quad">经典直连四件套</button>
+            <button type="button" id="btn-clear-protos" class="preset-clear">清空已选</button>
+          </div>
+
           <div class="proto-grid">
 ${xrayRows}
 ${sbRows}
           </div>
+          <div id="dup-warn" class="dup-warn"></div>
         </div>
 
         <div class="card">
@@ -239,7 +317,10 @@ ${sbRows}
           <div class="fields-2">
             <div class="field span-2">
               <label for="f-uuid"><span>UUID 密码</span><span class="key">uuid</span></label>
-              <input id="f-uuid" class="input" value="${escapeHtml(config.uuid)}" placeholder="留空则部署时在 VPS 本地随机生成" />
+              <div class="in-row">
+                <input id="f-uuid" class="input" value="${escapeHtml(config.uuid)}" placeholder="留空则部署时在 VPS 本地随机生成" />
+                <button type="button" id="btn-gen-uuid" class="btn">随机</button>
+              </div>
             </div>
             <div class="field">
               <label for="f-warp"><span>套 WARP-IP 出站</span><span class="key">warp</span></label>
@@ -248,8 +329,8 @@ ${warpOpts}
               </select>
             </div>
             <div class="field">
-              <label for="f-name"><span>节点名称前缀</span><span class="key">name</span></label>
-              <input id="f-name" class="input" value="${escapeHtml(config.nodeName)}" placeholder="留空则默认 node 前缀" />
+              <label for="f-name"><span>节点名称</span><span class="key">name</span></label>
+              <input id="f-name" class="input" value="${escapeHtml(config.nodeName)}" placeholder="输入则直接用作节点名（不加后缀）" />
             </div>
             <div class="field">
               <label for="f-reym"><span>Reality 伪装域名</span><span class="key">reym</span></label>
@@ -257,7 +338,7 @@ ${warpOpts}
             </div>
             <div class="field">
               <label for="f-hyjpt"><span>Hysteria2 端口跳跃</span><span class="key">hyjpt</span></label>
-              <input id="f-hyjpt" class="input" value="${escapeHtml(config.hyjpt)}" placeholder="例：24500:24550 25000（需勾选 hypt）" />
+              <input id="f-hyjpt" class="input" value="${escapeHtml(config.hyjpt)}" placeholder="例：24500-24550（填后自动勾选 hypt）" />
             </div>
             <div class="field">
               <label for="f-cdnym"><span>CF 解析 IP 的域名</span><span class="key">cdnym</span></label>
@@ -289,7 +370,7 @@ ${warpOpts}
           <div class="card">
             <h2>聚合订阅链接</h2>
             <p class="desc">Clash / Mihomo / sing-box 本地回环订阅。</p>
-            <div style="display:flex;flex-direction:column;gap:11px">
+            <div style="display:flex;flex-direction:column;gap:11px;margin-top:12px">
               <div class="field">
                 <label for="f-sub"><span>启用订阅</span><span class="key">sub</span></label>
                 <select id="f-sub" class="select">
@@ -310,8 +391,8 @@ ${warpOpts}
 
           <div class="card">
             <h2>Argo 临时 / 固定隧道</h2>
-            <p class="desc">支持 TCP 与 QUIC 模式回源本地 WS/XHTTP。</p>
-            <div style="display:flex;flex-direction:column;gap:11px">
+            <p class="desc">开启隧道时会自动勾选对应回源协议（TCP/QUIC）。</p>
+            <div style="display:flex;flex-direction:column;gap:11px;margin-top:12px">
               <div class="field">
                 <label for="f-agqc"><span>传输模式</span><span class="key">agqc</span></label>
                 <select id="f-agqc" class="select">
@@ -330,7 +411,6 @@ ${warpOpts}
               <div class="field">
                 <label for="f-argo-target"><span>回源协议</span><span class="key">target</span></label>
                 <select id="f-argo-target" class="select">
-                  <option value=""${argoTargetVal === '' ? ' selected' : ''}>请选择回源协议</option>
                   <option value="vmpt"${argoTargetVal === 'vmpt' ? ' selected' : ''}>vmpt（VMess-WS）</option>
                   <option value="vwpt"${argoTargetVal === 'vwpt' ? ' selected' : ''}>vwpt（VLESS-WS）</option>
                   <option value="vxpt"${argoTargetVal === 'vxpt' ? ' selected' : ''}>vxpt（VLESS-XHTTP）</option>
@@ -342,7 +422,7 @@ ${warpOpts}
               </div>
               <div class="field">
                 <label for="f-agk"><span>固定隧道 Token</span><span class="key">agk</span></label>
-                <input id="f-agk" class="input" value="" placeholder="固定隧道必填，建议在 SSH 中临时传入" />
+                <input id="f-agk" type="password" class="input" value="" placeholder="固定隧道必填，建议在 SSH 中临时传入" />
               </div>
             </div>
           </div>
@@ -357,10 +437,15 @@ ${warpOpts}
             <label><input type="radio" name="tool" value="wget"${config.commandTool === 'wget' ? ' checked' : ''} />wget</label>
           </div>
         </div>
-        <p class="console-desc">复制下方命令在服务器 SSH 回车一次即可；保存后粘贴回此处可自动回填全部参数。</p>
+        <p class="console-desc">复制下方命令在服务器 SSH 回车一次即可；支持粘贴任意历史命令自动反向回填。</p>
         <textarea id="cmd-out" spellcheck="false"></textarea>
+        <div class="cmd-meta">
+          <span id="cmd-summary">当前参数：0 项 · 全默认留空</span>
+          <button type="button" id="btn-copy-vars" class="link-btn">仅复制变量</button>
+        </div>
         <div class="actions">
           <button id="btn-copy" class="btn btn-primary">复制命令</button>
+          <button id="btn-parse" class="btn">反向解析</button>
           <button id="btn-reset" class="btn">重置</button>
         </div>
 
@@ -391,8 +476,29 @@ ${warpOpts}
       const SCRIPT_URL = ${JSON.stringify(scriptUrl)};
       const CMD_ALIAS = ${JSON.stringify(alias)};
       const PROTO_KEYS = ['vlpt','xhpt','vxpt','vwpt','xupt','xcpt','vmpt','hypt','tupt','anpt','snpt','nvpt','arpt','sspt','sopt'];
+      const XRAY_KEYS = ['vlpt','xhpt','vxpt','vwpt','xupt','xcpt'];
+      const PROTO_ALIASES = {
+        vlpt: 'vlpt', vless: 'vlpt', vl_pt: 'vlpt',
+        xhpt: 'xhpt', xhttp: 'xhpt', xh_pt: 'xhpt',
+        vxpt: 'vxpt', vless_xhttp: 'vxpt',
+        vwpt: 'vwpt', vlws: 'vwpt', vless_ws: 'vwpt',
+        xupt: 'xupt', xcpt: 'xcpt',
+        vmpt: 'vmpt', vmess: 'vmpt', vm_pt: 'vmpt',
+        hypt: 'hypt', hy2: 'hypt', hysteria2: 'hypt',
+        tupt: 'tupt', tuic: 'tupt',
+        anpt: 'anpt', anytls: 'anpt',
+        snpt: 'snpt', snell: 'snpt',
+        nvpt: 'nvpt', naive: 'nvpt',
+        arpt: 'arpt', any_reality: 'arpt',
+        sspt: 'sspt', ss: 'sspt', ss2022: 'sspt',
+        sopt: 'sopt', socks: 'sopt', socks5: 'sopt'
+      };
       const out = document.getElementById('cmd-out');
       const toastEl = document.getElementById('toast');
+      const summaryEl = document.getElementById('cmd-summary');
+      const copyVarsBtn = document.getElementById('btn-copy-vars');
+      const clearProtosBtn = document.getElementById('btn-clear-protos');
+      const dupWarnEl = document.getElementById('dup-warn');
       let toastTimer;
 
       function toast(msg) {
@@ -408,14 +514,57 @@ ${warpOpts}
       }
 
       function syncTiles() {
+        let allOn = 0, xrayOn = 0, sbOn = 0;
+        const portMap = new Map();
+        const dupPorts = new Set();
+
         PROTO_KEYS.forEach((k) => {
           const chk = document.querySelector('[data-proto="' + k + '"]');
-          const tile = document.querySelector('[data-tile="' + k + '"]');
-          if (chk && tile) tile.classList.toggle('is-on', chk.checked);
+          const inp = document.querySelector('[data-port="' + k + '"]');
+          const wrap = inp ? inp.closest('.port-wrap') : null;
+          if (wrap) wrap.classList.toggle('has-val', Boolean(inp.value.trim()));
+          if (chk && chk.checked) {
+            allOn += 1;
+            if (XRAY_KEYS.includes(k)) xrayOn += 1; else sbOn += 1;
+            const pv = inp.value.trim();
+            if (pv) {
+              const pn = Number(pv);
+              if (Number.isInteger(pn) && pn >= 1 && pn <= 65535) {
+                if (portMap.has(pn)) dupPorts.add(pn);
+                portMap.set(pn, k);
+              }
+            }
+          }
         });
+
+        PROTO_KEYS.forEach((k) => {
+          const chk = document.querySelector('[data-proto="' + k + '"]');
+          const inp = document.querySelector('[data-port="' + k + '"]');
+          const tile = document.querySelector('[data-tile="' + k + '"]');
+          if (!chk || !tile) return;
+          const pv = inp ? inp.value.trim() : '';
+          const pn = Number(pv);
+          const badRange = Boolean(pv) && (!Number.isInteger(pn) || pn < 1 || pn > 65535);
+          const isDup = chk.checked && Boolean(pv) && dupPorts.has(pn);
+          tile.classList.toggle('is-on', chk.checked && !badRange && !isDup);
+          tile.classList.toggle('is-err', badRange || isDup);
+        });
+
+        document.getElementById('cnt-all').textContent = String(allOn);
+        document.getElementById('cnt-xray').textContent = String(xrayOn);
+        document.getElementById('cnt-sb').textContent = String(sbOn);
+        clearProtosBtn.classList.toggle('show', allOn > 0);
+
+        if (dupPorts.size > 0) {
+          dupWarnEl.textContent = '检测到重复监听端口：' + Array.from(dupPorts).join(', ') + '，请调整避免冲突。';
+          dupWarnEl.classList.add('show');
+        } else {
+          dupWarnEl.classList.remove('show');
+        }
+        return { allOn };
       }
 
-      function buildCmd(suffix) {
+      function collectVars() {
         const vars = [];
         PROTO_KEYS.forEach((k) => {
           const chk = document.querySelector('[data-proto="' + k + '"]');
@@ -448,6 +597,11 @@ ${warpOpts}
             if (g('f-agk')) vars.push('agk="' + g('f-agk') + '"');
           }
         }
+        return vars;
+      }
+
+      function buildCmd(suffix) {
+        const vars = collectVars();
         const prefix = vars.length ? vars.join(' ') + ' ' : '';
         const tail = suffix ? ' ' + suffix : '';
         if (getTool() === 'wget') {
@@ -456,15 +610,30 @@ ${warpOpts}
         return prefix + "bash <(curl -fsSL --proto '=https' --tlsv1.2 " + SCRIPT_URL + ')' + tail;
       }
 
-      function render() { syncTiles(); out.value = buildCmd(''); }
+      function render() {
+        const { allOn } = syncTiles();
+        const vars = collectVars();
+        out.value = buildCmd('');
+        summaryEl.textContent = '当前参数：' + vars.length + ' 项' + (allOn > 0 ? ' · ' + allOn + ' 协议' : ' · 全默认留空');
+        copyVarsBtn.classList.toggle('show', vars.length > 0);
+      }
+
+      function ensureArgoTargetChecked() {
+        const mode = document.getElementById('f-argo-mode').value;
+        const target = document.getElementById('f-argo-target').value || 'vmpt';
+        if (mode !== 'off') {
+          const chk = document.querySelector('[data-proto="' + target + '"]');
+          if (chk) chk.checked = true;
+        }
+      }
 
       function parseBack(text) {
         const re = /\\b([a-zA-Z_][a-zA-Z0-9_]*)=(?:"([^"]*)"|'([^']*)'|([^\\s;|&)]+))/g;
         const pairs = [];
         let m;
-        while ((m = re.exec(text)) !== null) pairs.push([m[1].toLowerCase(), m[2] ?? m[3] ?? m[4] ?? '']);
+        while ((m = re.exec(text)) !== null) pairs.push([m[1].toLowerCase(), (m[2] ?? m[3] ?? m[4] ?? '').trim()]);
         if (!pairs.length) return;
-        const hasProto = pairs.some(([k]) => PROTO_KEYS.includes(k));
+        const hasProto = pairs.some(([k]) => Boolean(PROTO_ALIASES[k]));
         if (hasProto) {
           PROTO_KEYS.forEach((k) => {
             document.querySelector('[data-proto="' + k + '"]').checked = false;
@@ -472,11 +641,22 @@ ${warpOpts}
           });
         }
         pairs.forEach(([k, v]) => {
-          if (PROTO_KEYS.includes(k)) {
-            document.querySelector('[data-proto="' + k + '"]').checked = true;
-            document.querySelector('[data-port="' + k + '"]').value = v;
+          const mapped = PROTO_ALIASES[k];
+          if (mapped) {
+            document.querySelector('[data-proto="' + mapped + '"]').checked = true;
+            document.querySelector('[data-port="' + mapped + '"]').value = v;
           } else if (k === 'name') {
             document.getElementById('f-name').value = v;
+          } else if (k === 'sni' || k === 'ym_vl_re') {
+            if (v) document.getElementById('f-reym').value = v;
+          } else if (k === 'hyjpt') {
+            document.getElementById('f-hyjpt').value = v;
+            if (v) document.querySelector('[data-proto="hypt"]').checked = true;
+          } else if (k === 'sub') {
+            document.getElementById('f-sub').value = (v && v !== 'no' && v !== '0' && v !== 'false') ? 'yes' : 'no';
+          } else if (k === 'subid' || k === 'subpt') {
+            document.getElementById('f-' + k).value = v;
+            if (v) document.getElementById('f-sub').value = 'yes';
           } else if (k === 'argo_mode') {
             document.getElementById('f-argo-mode').value = v || 'off';
           } else if (k === 'argo') {
@@ -488,14 +668,61 @@ ${warpOpts}
             } else if (!v || v === 'off' || v === 'no') {
               document.getElementById('f-argo-mode').value = 'off';
             }
+          } else if (k === 'agn' || k === 'agk') {
+            document.getElementById('f-' + k).value = v;
+            if (v) document.getElementById('f-argo-mode').value = 'fixed';
           } else if (document.getElementById('f-' + k)) {
             document.getElementById('f-' + k).value = v;
           }
         });
-        syncTiles();
+        ensureArgoTargetChecked();
         render();
         toast('已反向解析粘贴的命令参数');
       }
+
+      document.querySelectorAll('[data-filter]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const f = btn.getAttribute('data-filter');
+          document.querySelectorAll('[data-filter]').forEach((b) => b.classList.toggle('active', b === btn));
+          document.querySelectorAll('[data-tile]').forEach((t) => {
+            t.classList.toggle('hidden', f !== 'all' && t.getAttribute('data-engine') !== f);
+          });
+        });
+      });
+
+      document.querySelectorAll('[data-preset]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const p = btn.getAttribute('data-preset');
+          const enable = (keys) => keys.forEach((k) => { document.querySelector('[data-proto="' + k + '"]').checked = true; });
+          if (p === 'direct-dual') enable(['xhpt', 'hypt']);
+          else if (p === 'cdn-argo') {
+            enable(['vmpt']);
+            if (document.getElementById('f-argo-mode').value === 'off') document.getElementById('f-argo-mode').value = 'temp';
+            document.getElementById('f-argo-target').value = 'vmpt';
+          } else if (p === 'reality-suite') enable(['vlpt', 'xhpt', 'arpt']);
+          else if (p === 'classic-quad') enable(['vlpt', 'hypt', 'tupt', 'sspt']);
+          render();
+          toast('已应用组合：' + btn.textContent.trim());
+        });
+      });
+
+      clearProtosBtn.addEventListener('click', () => {
+        PROTO_KEYS.forEach((k) => {
+          document.querySelector('[data-proto="' + k + '"]').checked = false;
+          document.querySelector('[data-port="' + k + '"]').value = '';
+        });
+        render();
+        toast('已清空全部已选协议');
+      });
+
+      document.querySelectorAll('[data-clear]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          const k = btn.getAttribute('data-clear');
+          const inp = document.querySelector('[data-port="' + k + '"]');
+          if (inp) { inp.value = ''; render(); }
+        });
+      });
 
       document.querySelectorAll('[data-port]').forEach((inp) => {
         inp.addEventListener('input', () => {
@@ -505,12 +732,31 @@ ${warpOpts}
         });
       });
 
-      const subPtEl = document.getElementById('f-subpt');
-      if (subPtEl) {
-        subPtEl.addEventListener('input', () => {
-          if (subPtEl.value.trim() !== '') document.getElementById('f-sub').value = 'yes';
+      document.getElementById('f-hyjpt').addEventListener('input', (e) => {
+        if (e.target.value.trim()) document.querySelector('[data-proto="hypt"]').checked = true;
+      });
+      ['f-subid', 'f-subpt'].forEach((id) => {
+        document.getElementById(id).addEventListener('input', (e) => {
+          if (e.target.value.trim()) document.getElementById('f-sub').value = 'yes';
         });
-      }
+      });
+      document.getElementById('f-argo-mode').addEventListener('change', ensureArgoTargetChecked);
+      document.getElementById('f-argo-target').addEventListener('change', ensureArgoTargetChecked);
+      ['f-agn', 'f-agk'].forEach((id) => {
+        document.getElementById(id).addEventListener('input', (e) => {
+          if (e.target.value.trim()) {
+            document.getElementById('f-argo-mode').value = 'fixed';
+            ensureArgoTargetChecked();
+          }
+        });
+      });
+
+      document.getElementById('btn-gen-uuid').addEventListener('click', () => {
+        const u = (crypto && crypto.randomUUID) ? crypto.randomUUID() : '11111111-2222-4333-8444-555555555555';
+        document.getElementById('f-uuid').value = u;
+        render();
+        toast('已在本地生成随机 UUID');
+      });
 
       document.querySelectorAll('input, select').forEach((el) => {
         if (el.id === 'cmd-out') return;
@@ -518,9 +764,8 @@ ${warpOpts}
         el.addEventListener('input', render);
       });
 
-      out.addEventListener('paste', () => {
-        setTimeout(() => parseBack(out.value), 10);
-      });
+      out.addEventListener('paste', () => { setTimeout(() => parseBack(out.value), 10); });
+      document.getElementById('btn-parse').addEventListener('click', () => parseBack(out.value));
 
       document.querySelectorAll('[data-quick]').forEach((btn) => {
         btn.addEventListener('click', async () => {
@@ -532,16 +777,19 @@ ${warpOpts}
         });
       });
 
-      document.getElementById('btn-copy').addEventListener('click', async () => {
+      async function copyText(text, okMsg) {
         try {
-          await navigator.clipboard.writeText(out.value);
-          toast('已复制一键 SSH 命令');
+          await navigator.clipboard.writeText(text);
+          toast(okMsg);
         } catch {
-          out.select();
+          out.focus(); out.select();
           document.execCommand('copy');
-          toast('已复制一键 SSH 命令');
+          toast(okMsg);
         }
-      });
+      }
+
+      document.getElementById('btn-copy').addEventListener('click', () => copyText(out.value, '已复制一键 SSH 命令'));
+      copyVarsBtn.addEventListener('click', () => copyText(collectVars().join(' '), '已复制环境变量前缀'));
 
       document.getElementById('btn-reset').addEventListener('click', () => {
         PROTO_KEYS.forEach((k) => {
@@ -557,7 +805,7 @@ ${warpOpts}
         document.getElementById('f-sub').value = 'no';
         document.getElementById('f-agqc').value = 'http2';
         document.getElementById('f-argo-mode').value = 'off';
-        document.getElementById('f-argo-target').value = '';
+        document.getElementById('f-argo-target').value = 'vmpt';
         render();
         toast('已清空全部参数');
       });

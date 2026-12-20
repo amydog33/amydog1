@@ -13,8 +13,8 @@ readonly REPO_URL="https://github.com/amydog33/amydog1"
 readonly REPO_RAW_BASE="${REPO_RAW_BASE:-https://raw.githubusercontent.com/amydog33/amydog1/main}"
 readonly CMD_ALIAS="nbk"
 
-readonly XRAY_VERSION="${XRAY_VERSION:-v26.10.31}"
-readonly SINGBOX_VERSION="${SINGBOX_VERSION:-v1.13.0}"
+readonly XRAY_VERSION="${XRAY_VERSION:-v26.11.9}"
+readonly SINGBOX_VERSION="${SINGBOX_VERSION:-v1.14.0}"
 readonly SINGBOX_VER_NUM="${SINGBOX_VERSION#v}"
 readonly CLOUDFLARED_VERSION="${CLOUDFLARED_VERSION:-2026.9.3}"
 readonly WGCF_VERSION="${WGCF_VERSION:-v2.2.32}"
@@ -28,6 +28,21 @@ CDNYM="${cdnym:-}"
 CFIP="${cfip:-}"
 IPPZ="${ippz:-auto}"
 OPEN_ALL_PORTS="${oap:-no}"
+
+# 兼容常见协议简写别名（如 vless/hy2/vmess/tuic/snell/anytls/naive/ss2022/socks5）
+[[ -z "${vlpt+1}" && -n "${vless+1}" ]] && vlpt="${vless}"
+[[ -z "${xhpt+1}" && -n "${xhttp+1}" ]] && xhpt="${xhttp}"
+[[ -z "${vwpt+1}" && -n "${vlws+1}" ]] && vwpt="${vlws}"
+[[ -z "${vmpt+1}" && -n "${vmess+1}" ]] && vmpt="${vmess}"
+[[ -z "${hypt+1}" && -n "${hy2+1}" ]] && hypt="${hy2}"
+[[ -z "${tupt+1}" && -n "${tuic+1}" ]] && tupt="${tuic}"
+[[ -z "${anpt+1}" && -n "${anytls+1}" ]] && anpt="${anytls}"
+[[ -z "${snpt+1}" && -n "${snell+1}" ]] && snpt="${snell}"
+[[ -z "${nvpt+1}" && -n "${naive+1}" ]] && nvpt="${naive}"
+[[ -z "${sspt+1}" && -n "${ss2022+1}" ]] && sspt="${ss2022}"
+[[ -z "${sopt+1}" && -n "${socks5+1}" ]] && sopt="${socks5}"
+[[ -z "${sopt+1}" && -n "${socks+1}" ]] && sopt="${socks}"
+[[ -z "${REYM}" && -n "${sni:-}" ]] && REYM="${sni}"
 
 # 记录哪些协议变量被显式传入（即使留空或为 0 也表示用户想启用并自动分配随机端口）
 _RAW_VLPT_SET="${vlpt+1}"; _RAW_XHPT_SET="${xhpt+1}"; _RAW_VXPT_SET="${vxpt+1}"
@@ -55,6 +70,7 @@ NVPT="${nvpt:-}"
 ARPT="${arpt:-}"
 SSPT="${sspt:-}"
 SOPT="${sopt:-}"
+[[ -z "${_RAW_HYPT_SET}" && -n "${HYJPT}" ]] && _RAW_HYPT_SET="1"
 
 # Argo 隧道（默认关闭）
 ARGO_MODE="${argo_mode:-off}"
@@ -120,6 +136,19 @@ resolve_port_var() {
 }
 
 resolve_all_ports() {
+  if [[ -n "${ARGO_DOMAIN}${ARGO_TOKEN}" && "${ARGO_MODE}" == "off" ]]; then
+    ARGO_MODE="fixed"
+  elif [[ ( "${ARGO_TARGET}" == "vmpt" || "${ARGO_TARGET}" == "vwpt" || "${ARGO_TARGET}" == "vxpt" ) && "${ARGO_MODE}" == "off" ]]; then
+    ARGO_MODE="temp"
+  fi
+  [[ -z "${ARGO_TARGET}" ]] && ARGO_TARGET="vmpt"
+  if [[ "${ARGO_MODE}" != "off" ]]; then
+    case "${ARGO_TARGET}" in
+      vwpt) [[ -z "${_RAW_VWPT_SET}" && -z "${VWPT}" ]] && _RAW_VWPT_SET="1" ;;
+      vxpt) [[ -z "${_RAW_VXPT_SET}" && -z "${VXPT}" ]] && _RAW_VXPT_SET="1" ;;
+      *)    [[ -z "${_RAW_VMPT_SET}" && -z "${VMPT}" ]] && _RAW_VMPT_SET="1" ;;
+    esac
+  fi
   resolve_port_var VLPT "${_RAW_VLPT_SET}" "${VLPT}"
   resolve_port_var XHPT "${_RAW_XHPT_SET}" "${XHPT}"
   resolve_port_var VXPT "${_RAW_VXPT_SET}" "${VXPT}"
@@ -136,10 +165,6 @@ resolve_all_ports() {
   resolve_port_var SSPT "${_RAW_SSPT_SET}" "${SSPT}"
   resolve_port_var SOPT "${_RAW_SOPT_SET}" "${SOPT}"
   [[ -z "${SUB_PORT}" || "${SUB_PORT}" == "0" ]] && SUB_PORT="18080"
-  [[ -z "${ARGO_TARGET}" ]] && ARGO_TARGET="vmpt"
-  if [[ -n "${ARGO_DOMAIN}" && "${ARGO_MODE}" == "off" ]]; then
-    ARGO_MODE="fixed"
-  fi
 }
 
 require_root() {
@@ -194,7 +219,7 @@ load_pinned_hashes() {
 install_deps() {
   local missing_pkgs=()
   local need_xray="no" need_sb="no" need_cert="no"
-  [[ -n "${VLPT}${XHPT}${VXPT}${VWPT}${XUPT}${XCPT}${ARPT}" ]] && need_xray="yes"
+  [[ -n "${VLPT}${XHPT}${VXPT}${VWPT}${XUPT}${XCPT}" ]] && need_xray="yes"
   [[ -n "${VMPT}${HYPT}${TUPT}${ANPT}${SNPT}${NVPT}${ARPT}${SSPT}${SOPT}" ]] && need_sb="yes"
   [[ -n "${XUPT}${XCPT}${HYPT}${TUPT}${ANPT}${NVPT}" ]] && need_cert="yes"
 
@@ -332,7 +357,7 @@ install_singbox() {
   expected="${!var_name:-}"
   verify_sha256 "${tmp}/sb.tar.gz" "${expected}"
   tar -xzf "${tmp}/sb.tar.gz" -C "${tmp}"
-  install -m 0755 "${tmp}/sing-box-1.13.0-linux-${arch}/sing-box" "${BIN_DIR}/sing-box" 2>/dev/null || \
+  install -m 0755 "${tmp}/sing-box-1.14.0-linux-${arch}/sing-box" "${BIN_DIR}/sing-box" 2>/dev/null || \
     install -m 0755 "${tmp}/sing-box-${SINGBOX_VER_NUM}-linux-${arch}/sing-box" "${BIN_DIR}/sing-box"
   rm -rf "${tmp}"
   c_ok "sing-box 安装完成"
@@ -401,14 +426,18 @@ ensure_local_secrets() {
     # shellcheck source=/dev/null
     source "${APP_DIR}/reality.env"
   fi
-  if [[ ( -z "${REALITY_PRIVATE_KEY}" || -z "${REALITY_PUBLIC_KEY}" ) && -x "${BIN_DIR}/xray" ]]; then
+  if [[ ( -z "${REALITY_PRIVATE_KEY}" || -z "${REALITY_PUBLIC_KEY}" ) && ( -x "${BIN_DIR}/xray" || -x "${BIN_DIR}/sing-box" ) ]]; then
     local keys="" priv="${REALITY_PRIVATE_KEY}" pub="${REALITY_PUBLIC_KEY}"
-    if [[ -n "${priv}" && -z "${pub}" ]]; then
+    if [[ -n "${priv}" && -z "${pub}" && -x "${BIN_DIR}/xray" ]]; then
       keys="$("${BIN_DIR}/xray" x25519 -i "${priv}" 2>/dev/null || true)"
       pub="$(printf '%s\n' "${keys}" | tr -d '\r' | awk '{l=tolower($0)} l ~ /(password|publickey|public[[:space:]]+key)[^:]*:/ {print $NF; exit}')"
     fi
     if [[ -z "${priv}" || -z "${pub}" ]]; then
-      keys="$("${BIN_DIR}/xray" x25519)"
+      if [[ -x "${BIN_DIR}/xray" ]]; then
+        keys="$("${BIN_DIR}/xray" x25519)"
+      else
+        keys="$("${BIN_DIR}/sing-box" generate reality-keypair)"
+      fi
       priv="$(printf '%s\n' "${keys}" | tr -d '\r' | awk '{l=tolower($0)} l ~ /(privatekey|private[[:space:]]+key)[^:]*:/ {print $NF; exit}')"
       pub="$(printf '%s\n' "${keys}" | tr -d '\r' | awk '{l=tolower($0)} l ~ /(password|publickey|public[[:space:]]+key)[^:]*:/ {print $NF; exit}')"
     fi
@@ -492,18 +521,26 @@ S_IN_COUNT=0
 build_local_configs_and_links() {
   # shellcheck source=/dev/null
   source "${APP_DIR}/reality.env"
-  local ss_key="" snell_psk="" server_ip="" eff_reym="" eff_name="" eff_cfip="" eff_sid=""
+  local ss_key="" snell_psk="" server_ip="" eff_reym="" eff_cfip="" eff_sid=""
   local eff_argo_domain="" eff_cf_host="" cert_pem="${APP_DIR}/certs/cert.pem" cert_key="${APP_DIR}/certs/private.key"
   [[ -f "${APP_DIR}/ss2022.key" ]] && ss_key="$(cat "${APP_DIR}/ss2022.key")"
   [[ -f "${APP_DIR}/snell.psk" ]] && snell_psk="$(cat "${APP_DIR}/snell.psk")"
   [[ -z "${SUB_ID}" ]] && SUB_ID="${UUID}"
   [[ -z "${SUB_PORT}" || "${SUB_PORT}" == "0" ]] && SUB_PORT="18080"
   eff_reym="${REYM:-www.microsoft.com}"
-  eff_name="${APP_NAME:-node}"
   eff_cfip="${CFIP:-www.visa.com.sg}"
   eff_cf_host="${CDNYM:-${eff_cfip}}"
   eff_sid="${SHORT_ID:-a1b2c3d4}"
   eff_argo_domain="${ARGO_DOMAIN:-<TRYCLOUDFLARE_DOMAIN>}"
+
+  _node_label() {
+    local fallback="$1"
+    if [[ -n "${APP_NAME}" ]]; then
+      printf '%s' "${APP_NAME}"
+    else
+      printf 'node-%s' "${fallback}"
+    fi
+  }
 
   if [[ -n "${WARP_MODE}" && ! -f "${APP_DIR}/wgcf-profile.conf" && -x "${BIN_DIR}/wgcf" ]]; then
     c_info "未检测到 wgcf-profile.conf，正在为 WARP 本地注册独立免费账号..."
@@ -525,69 +562,87 @@ build_local_configs_and_links() {
   local x_in=() s_in=() links=() host lp
   if [[ -n "${VLPT}" ]]; then
     x_in+=("{\"tag\":\"in-vlpt\",\"listen\":\"0.0.0.0\",\"port\":${VLPT},\"protocol\":\"vless\",\"settings\":{\"clients\":[{\"id\":\"${j_uuid}\",\"flow\":\"xtls-rprx-vision\"}],\"decryption\":\"none\"},\"streamSettings\":{\"network\":\"tcp\",\"security\":\"reality\",\"realitySettings\":{\"show\":false,\"dest\":\"${j_reym}:443\",\"xver\":0,\"serverNames\":[\"${j_reym}\"],\"privateKey\":\"${j_rpriv}\",\"shortIds\":[\"${j_sid}\"]}},\"sniffing\":{\"enabled\":true,\"destOverride\":[\"http\",\"tls\",\"quic\"]}}")
-    links+=("vless://${UUID}@${server_ip}:${VLPT}?encryption=none&flow=xtls-rprx-vision&security=reality&sni=${eff_reym}&fp=chrome&pbk=${REALITY_PUBLIC_KEY}&sid=${eff_sid}&type=tcp#$(url_enc "${eff_name}-vl-reality")")
+    links+=("vless://${UUID}@${server_ip}:${VLPT}?encryption=none&flow=xtls-rprx-vision&security=reality&sni=${eff_reym}&fp=chrome&pbk=${REALITY_PUBLIC_KEY}&sid=${eff_sid}&type=tcp#$(url_enc "$(_node_label 'vl-reality')")")
   fi
   if [[ -n "${XHPT}" ]]; then
     x_in+=("{\"tag\":\"in-xhpt\",\"listen\":\"0.0.0.0\",\"port\":${XHPT},\"protocol\":\"vless\",\"settings\":{\"clients\":[{\"id\":\"${j_uuid}\"}],\"decryption\":\"none\"},\"streamSettings\":{\"network\":\"xhttp\",\"xhttpSettings\":{\"path\":\"/xhttp-reality\",\"mode\":\"auto\"},\"security\":\"reality\",\"realitySettings\":{\"show\":false,\"dest\":\"${j_reym}:443\",\"xver\":0,\"serverNames\":[\"${j_reym}\"],\"privateKey\":\"${j_rpriv}\",\"shortIds\":[\"${j_sid}\"]}},\"sniffing\":{\"enabled\":true,\"destOverride\":[\"http\",\"tls\",\"quic\"]}}")
-    links+=("vless://${UUID}@${server_ip}:${XHPT}?encryption=none&security=reality&sni=${eff_reym}&fp=chrome&pbk=${REALITY_PUBLIC_KEY}&sid=${eff_sid}&type=xhttp&path=%2Fxhttp-reality&mode=auto#$(url_enc "${eff_name}-xh-reality")")
+    links+=("vless://${UUID}@${server_ip}:${XHPT}?encryption=none&security=reality&sni=${eff_reym}&fp=chrome&pbk=${REALITY_PUBLIC_KEY}&sid=${eff_sid}&type=xhttp&path=%2Fxhttp-reality&mode=auto#$(url_enc "$(_node_label 'xh-reality')")")
   fi
   if [[ -n "${VXPT}" ]]; then
-    x_in+=("{\"tag\":\"in-vxpt\",\"listen\":\"127.0.0.1\",\"port\":${VXPT},\"protocol\":\"vless\",\"settings\":{\"clients\":[{\"id\":\"${j_uuid}\"}],\"decryption\":\"none\"},\"streamSettings\":{\"network\":\"xhttp\",\"xhttpSettings\":{\"path\":\"/vless-xhttp\",\"mode\":\"auto\"},\"security\":\"none\"}}")
-    if [[ "${ARGO_MODE}" != "off" && "${ARGO_TARGET}" == "vxpt" ]]; then host="${eff_argo_domain}"; lp="443"; else host="${server_ip}"; lp="${VXPT}"; fi
-    links+=("vless://${UUID}@${eff_cf_host}:${lp}?encryption=none&security=tls&sni=${host}&host=${host}&type=xhttp&path=%2Fvless-xhttp&mode=auto#$(url_enc "${eff_name}-vx-xhttp")")
+    if [[ "${ARGO_MODE}" != "off" && "${ARGO_TARGET}" == "vxpt" ]]; then
+      x_in+=("{\"tag\":\"in-vxpt\",\"listen\":\"127.0.0.1\",\"port\":${VXPT},\"protocol\":\"vless\",\"settings\":{\"clients\":[{\"id\":\"${j_uuid}\"}],\"decryption\":\"none\"},\"streamSettings\":{\"network\":\"xhttp\",\"xhttpSettings\":{\"path\":\"/vless-xhttp\",\"mode\":\"auto\"},\"security\":\"none\"}}")
+      links+=("vless://${UUID}@${eff_cf_host}:443?encryption=none&security=tls&sni=${eff_argo_domain}&host=${eff_argo_domain}&type=xhttp&path=%2Fvless-xhttp&mode=auto#$(url_enc "$(_node_label 'vx-xhttp')")")
+    else
+      x_in+=("{\"tag\":\"in-vxpt\",\"listen\":\"0.0.0.0\",\"port\":${VXPT},\"protocol\":\"vless\",\"settings\":{\"clients\":[{\"id\":\"${j_uuid}\"}],\"decryption\":\"none\"},\"streamSettings\":{\"network\":\"xhttp\",\"xhttpSettings\":{\"path\":\"/vless-xhttp\",\"mode\":\"auto\"},\"security\":\"none\"}}")
+      links+=("vless://${UUID}@${server_ip}:${VXPT}?encryption=none&security=none&type=xhttp&path=%2Fvless-xhttp&mode=auto#$(url_enc "$(_node_label 'vx-xhttp')")")
+    fi
   fi
   if [[ -n "${VWPT}" ]]; then
-    x_in+=("{\"tag\":\"in-vwpt\",\"listen\":\"127.0.0.1\",\"port\":${VWPT},\"protocol\":\"vless\",\"settings\":{\"clients\":[{\"id\":\"${j_uuid}\"}],\"decryption\":\"none\"},\"streamSettings\":{\"network\":\"ws\",\"wsSettings\":{\"path\":\"/vless-ws\"},\"security\":\"none\"}}")
-    if [[ "${ARGO_MODE}" != "off" && "${ARGO_TARGET}" == "vwpt" ]]; then host="${eff_argo_domain}"; lp="443"; else host="${server_ip}"; lp="${VWPT}"; fi
-    links+=("vless://${UUID}@${eff_cf_host}:${lp}?encryption=none&security=tls&sni=${host}&host=${host}&type=ws&path=%2Fvless-ws#$(url_enc "${eff_name}-vw-ws")")
+    if [[ "${ARGO_MODE}" != "off" && "${ARGO_TARGET}" == "vwpt" ]]; then
+      x_in+=("{\"tag\":\"in-vwpt\",\"listen\":\"127.0.0.1\",\"port\":${VWPT},\"protocol\":\"vless\",\"settings\":{\"clients\":[{\"id\":\"${j_uuid}\"}],\"decryption\":\"none\"},\"streamSettings\":{\"network\":\"ws\",\"wsSettings\":{\"path\":\"/vless-ws\"},\"security\":\"none\"}}")
+      links+=("vless://${UUID}@${eff_cf_host}:443?encryption=none&security=tls&sni=${eff_argo_domain}&host=${eff_argo_domain}&type=ws&path=%2Fvless-ws#$(url_enc "$(_node_label 'vw-ws')")")
+    else
+      x_in+=("{\"tag\":\"in-vwpt\",\"listen\":\"0.0.0.0\",\"port\":${VWPT},\"protocol\":\"vless\",\"settings\":{\"clients\":[{\"id\":\"${j_uuid}\"}],\"decryption\":\"none\"},\"streamSettings\":{\"network\":\"ws\",\"wsSettings\":{\"path\":\"/vless-ws\"},\"security\":\"none\"}}")
+      links+=("vless://${UUID}@${server_ip}:${VWPT}?encryption=none&security=none&type=ws&path=%2Fvless-ws#$(url_enc "$(_node_label 'vw-ws')")")
+    fi
   fi
   if [[ -n "${XUPT}" ]]; then
     x_in+=("{\"tag\":\"in-xupt\",\"listen\":\"0.0.0.0\",\"port\":${XUPT},\"protocol\":\"vless\",\"settings\":{\"clients\":[{\"id\":\"${j_uuid}\"}],\"decryption\":\"none\"},\"streamSettings\":{\"network\":\"xhttp\",\"xhttpSettings\":{\"path\":\"/xhttp-udp\",\"mode\":\"packet-up\"},\"security\":\"tls\",\"tlsSettings\":{\"alpn\":[\"h3\"],\"certificates\":[{\"certificateFile\":\"${j_cert}\",\"keyFile\":\"${j_key}\"}]}}}")
-    links+=("vless://${UUID}@${server_ip}:${XUPT}?encryption=none&security=tls&sni=${eff_reym}&alpn=h3&type=xhttp&path=%2Fxhttp-udp&mode=packet-up#$(url_enc "${eff_name}-xu-udp")")
+    links+=("vless://${UUID}@${server_ip}:${XUPT}?encryption=none&security=tls&sni=${eff_reym}&alpn=h3&allowInsecure=1&type=xhttp&path=%2Fxhttp-udp&mode=packet-up#$(url_enc "$(_node_label 'xu-udp')")")
   fi
   if [[ -n "${XCPT}" ]]; then
     x_in+=("{\"tag\":\"in-xcpt\",\"listen\":\"0.0.0.0\",\"port\":${XCPT},\"protocol\":\"vless\",\"settings\":{\"clients\":[{\"id\":\"${j_uuid}\"}],\"decryption\":\"none\"},\"streamSettings\":{\"network\":\"xhttp\",\"xhttpSettings\":{\"path\":\"/xhttp-both\",\"mode\":\"auto\"},\"security\":\"tls\",\"tlsSettings\":{\"alpn\":[\"h3\",\"h2\",\"http/1.1\"],\"certificates\":[{\"certificateFile\":\"${j_cert}\",\"keyFile\":\"${j_key}\"}]}}}")
-    links+=("vless://${UUID}@${server_ip}:${XCPT}?encryption=none&security=tls&sni=${eff_reym}&alpn=h3,h2&type=xhttp&path=%2Fxhttp-both&mode=auto#$(url_enc "${eff_name}-xc-tcp-udp")")
+    links+=("vless://${UUID}@${server_ip}:${XCPT}?encryption=none&security=tls&sni=${eff_reym}&alpn=h3,h2&allowInsecure=1&type=xhttp&path=%2Fxhttp-both&mode=auto#$(url_enc "$(_node_label 'xc-tcp-udp')")")
   fi
 
   if [[ -n "${VMPT}" ]]; then
-    s_in+=("{\"type\":\"vmess\",\"tag\":\"in-vmpt\",\"listen\":\"127.0.0.1\",\"listen_port\":${VMPT},\"users\":[{\"uuid\":\"${j_uuid}\",\"alterId\":0}],\"transport\":{\"type\":\"ws\",\"path\":\"/vmess-ws\"}}")
-    if [[ "${ARGO_MODE}" != "off" && "${ARGO_TARGET}" == "vmpt" ]]; then host="${eff_argo_domain}"; lp="443"; else host="${server_ip}"; lp="${VMPT}"; fi
-    local vm_json="{\"v\":\"2\",\"ps\":\"$(json_esc "${eff_name}-vm-ws")\",\"add\":\"$(json_esc "${eff_cf_host}")\",\"port\":\"${lp}\",\"id\":\"${j_uuid}\",\"aid\":\"0\",\"scy\":\"auto\",\"net\":\"ws\",\"type\":\"none\",\"host\":\"$(json_esc "${host}")\",\"path\":\"/vmess-ws\",\"tls\":\"tls\",\"sni\":\"$(json_esc "${host}")\"}"
-    links+=("vmess://$(b64_enc "${vm_json}")")
+    if [[ "${ARGO_MODE}" != "off" && "${ARGO_TARGET}" == "vmpt" ]]; then
+      s_in+=("{\"type\":\"vmess\",\"tag\":\"in-vmpt\",\"listen\":\"127.0.0.1\",\"listen_port\":${VMPT},\"users\":[{\"uuid\":\"${j_uuid}\",\"alterId\":0}],\"transport\":{\"type\":\"ws\",\"path\":\"/vmess-ws\"}}")
+      local vm_json="{\"v\":\"2\",\"ps\":\"$(json_esc "$(_node_label 'vm-ws')")\",\"add\":\"$(json_esc "${eff_cf_host}")\",\"port\":\"443\",\"id\":\"${j_uuid}\",\"aid\":\"0\",\"scy\":\"auto\",\"net\":\"ws\",\"type\":\"none\",\"host\":\"$(json_esc "${eff_argo_domain}")\",\"path\":\"/vmess-ws\",\"tls\":\"tls\",\"sni\":\"$(json_esc "${eff_argo_domain}")\"}"
+      links+=("vmess://$(b64_enc "${vm_json}")")
+    else
+      s_in+=("{\"type\":\"vmess\",\"tag\":\"in-vmpt\",\"listen\":\"::\",\"listen_port\":${VMPT},\"users\":[{\"uuid\":\"${j_uuid}\",\"alterId\":0}],\"transport\":{\"type\":\"ws\",\"path\":\"/vmess-ws\"}}")
+      local vm_json="{\"v\":\"2\",\"ps\":\"$(json_esc "$(_node_label 'vm-ws')")\",\"add\":\"$(json_esc "${server_ip}")\",\"port\":\"${VMPT}\",\"id\":\"${j_uuid}\",\"aid\":\"0\",\"scy\":\"auto\",\"net\":\"ws\",\"type\":\"none\",\"host\":\"$(json_esc "${server_ip}")\",\"path\":\"/vmess-ws\",\"tls\":\"\",\"sni\":\"\"}"
+      links+=("vmess://$(b64_enc "${vm_json}")")
+    fi
   fi
   if [[ -n "${HYPT}" ]]; then
     s_in+=("{\"type\":\"hysteria2\",\"tag\":\"in-hypt\",\"listen\":\"::\",\"listen_port\":${HYPT},\"users\":[{\"password\":\"${j_uuid}\"}],\"tls\":{\"enabled\":true,\"server_name\":\"${j_reym}\",\"alpn\":[\"h3\"],\"certificate_path\":\"${j_cert}\",\"key_path\":\"${j_key}\"}}")
-    local mp_q=""
-    [[ -n "${HYJPT}" ]] && mp_q="&mport=$(url_enc "${HYJPT}")"
-    links+=("hysteria2://${UUID}@${server_ip}:${HYPT}?insecure=1&sni=${eff_reym}${mp_q}#$(url_enc "${eff_name}-hy2")")
+    local mp_q="" mport_norm=""
+    if [[ -n "${HYJPT}" ]]; then
+      mport_norm="${HYJPT//:/-}"
+      mport_norm="${mport_norm// /,}"
+      mp_q="&mport=$(url_enc "${mport_norm}")"
+    fi
+    links+=("hysteria2://${UUID}@${server_ip}:${HYPT}?insecure=1&sni=${eff_reym}${mp_q}#$(url_enc "$(_node_label 'hy2')")")
   fi
   if [[ -n "${TUPT}" ]]; then
     s_in+=("{\"type\":\"tuic\",\"tag\":\"in-tupt\",\"listen\":\"::\",\"listen_port\":${TUPT},\"users\":[{\"uuid\":\"${j_uuid}\",\"password\":\"${j_uuid}\"}],\"congestion_control\":\"bbr\",\"tls\":{\"enabled\":true,\"server_name\":\"${j_reym}\",\"alpn\":[\"h3\"],\"certificate_path\":\"${j_cert}\",\"key_path\":\"${j_key}\"}}")
-    links+=("tuic://${UUID}:${UUID}@${server_ip}:${TUPT}?congestion_control=bbr&alpn=h3&sni=${eff_reym}&allow_insecure=1#$(url_enc "${eff_name}-tuic5")")
+    links+=("tuic://${UUID}:${UUID}@${server_ip}:${TUPT}?congestion_control=bbr&alpn=h3&sni=${eff_reym}&allow_insecure=1#$(url_enc "$(_node_label 'tuic5')")")
   fi
   if [[ -n "${ANPT}" ]]; then
-    s_in+=("{\"type\":\"anytls\",\"tag\":\"in-anpt\",\"listen\":\"::\",\"listen_port\":${ANPT},\"users\":[{\"password\":\"${j_uuid}\"}],\"tls\":{\"enabled\":true,\"server_name\":\"${j_reym}\",\"certificate_path\":\"${j_cert}\",\"key_path\":\"${j_key}\"}}")
-    links+=("anytls://${UUID}@${server_ip}:${ANPT}?sni=${eff_reym}&insecure=1#$(url_enc "${eff_name}-anytls")")
+    s_in+=("{\"type\":\"anytls\",\"tag\":\"in-anpt\",\"listen\":\"::\",\"listen_port\":${ANPT},\"users\":[{\"name\":\"user\",\"password\":\"${j_uuid}\"}],\"tls\":{\"enabled\":true,\"server_name\":\"${j_reym}\",\"certificate_path\":\"${j_cert}\",\"key_path\":\"${j_key}\"}}")
+    links+=("anytls://${UUID}@${server_ip}:${ANPT}?sni=${eff_reym}&insecure=1#$(url_enc "$(_node_label 'anytls')")")
   fi
   if [[ -n "${SNPT}" ]]; then
-    s_in+=("{\"type\":\"snell\",\"tag\":\"in-snpt\",\"listen\":\"::\",\"listen_port\":${SNPT},\"psk\":\"${j_snell}\",\"version\":6}")
-    links+=("snell://${snell_psk:-${UUID:0:24}}@${server_ip}:${SNPT}?version=6#$(url_enc "${eff_name}-snell6")")
+    s_in+=("{\"type\":\"snell\",\"tag\":\"in-snpt\",\"listen\":\"::\",\"listen_port\":${SNPT},\"psk\":\"${j_snell}\",\"version\":6,\"mode\":\"default\"}")
+    links+=("snell://${snell_psk:-${UUID:0:24}}@${server_ip}:${SNPT}?version=6#$(url_enc "$(_node_label 'snell6')")")
   fi
   if [[ -n "${NVPT}" ]]; then
     s_in+=("{\"type\":\"naive\",\"tag\":\"in-nvpt\",\"listen\":\"::\",\"listen_port\":${NVPT},\"users\":[{\"username\":\"user\",\"password\":\"${j_uuid}\"}],\"tls\":{\"enabled\":true,\"server_name\":\"${j_reym}\",\"certificate_path\":\"${j_cert}\",\"key_path\":\"${j_key}\"}}")
-    links+=("naive+https://user:${UUID}@${server_ip}:${NVPT}#$(url_enc "${eff_name}-naive")")
+    links+=("naive+https://user:${UUID}@${server_ip}:${NVPT}#$(url_enc "$(_node_label 'naive')")")
   fi
   if [[ -n "${ARPT}" ]]; then
-    s_in+=("{\"type\":\"anytls\",\"tag\":\"in-arpt\",\"listen\":\"::\",\"listen_port\":${ARPT},\"users\":[{\"password\":\"${j_uuid}\"}],\"tls\":{\"enabled\":true,\"server_name\":\"${j_reym}\",\"reality\":{\"enabled\":true,\"handshake\":{\"server\":\"${j_reym}\",\"server_port\":443},\"private_key\":\"${j_rpriv}\",\"short_id\":[\"${j_sid}\"]}}}")
-    links+=("anytls://${UUID}@${server_ip}:${ARPT}?security=reality&sni=${eff_reym}&pbk=${REALITY_PUBLIC_KEY}&sid=${eff_sid}#$(url_enc "${eff_name}-any-reality")")
+    s_in+=("{\"type\":\"anytls\",\"tag\":\"in-arpt\",\"listen\":\"::\",\"listen_port\":${ARPT},\"users\":[{\"name\":\"user\",\"password\":\"${j_uuid}\"}],\"tls\":{\"enabled\":true,\"server_name\":\"${j_reym}\",\"reality\":{\"enabled\":true,\"handshake\":{\"server\":\"${j_reym}\",\"server_port\":443},\"private_key\":\"${j_rpriv}\",\"short_id\":[\"${j_sid}\"]}}}")
+    links+=("anytls://${UUID}@${server_ip}:${ARPT}?security=reality&sni=${eff_reym}&pbk=${REALITY_PUBLIC_KEY}&sid=${eff_sid}#$(url_enc "$(_node_label 'any-reality')")")
   fi
   if [[ -n "${SSPT}" ]]; then
     s_in+=("{\"type\":\"shadowsocks\",\"tag\":\"in-sspt\",\"listen\":\"::\",\"listen_port\":${SSPT},\"method\":\"2022-blake3-aes-128-gcm\",\"password\":\"${j_ss_key}\"}")
-    links+=("ss://$(b64_enc "2022-blake3-aes-128-gcm:${ss_key}")@${server_ip}:${SSPT}#$(url_enc "${eff_name}-ss2022")")
+    links+=("ss://$(b64_enc "2022-blake3-aes-128-gcm:${ss_key}")@${server_ip}:${SSPT}#$(url_enc "$(_node_label 'ss2022')")")
   fi
   if [[ -n "${SOPT}" ]]; then
     s_in+=("{\"type\":\"socks\",\"tag\":\"in-sopt\",\"listen\":\"127.0.0.1\",\"listen_port\":${SOPT},\"users\":[]}")
+    links+=("socks5://127.0.0.1:${SOPT}#$(url_enc "$(_node_label 'socks5-local')")")
   fi
 
   X_IN_COUNT=${#x_in[@]}
@@ -679,16 +734,25 @@ setup_hy2_port_hopping() {
     return 0
   fi
   local IFS=' '
+  local hyjpt_spaced="${HYJPT//,/ }"
   local tok start_p end_p
-  for tok in ${HYJPT}; do
+  for tok in ${hyjpt_spaced}; do
     if [[ "${tok}" =~ ^([0-9]+)[-:]([0-9]+)$ ]]; then
       start_p="${BASH_REMATCH[1]}"
       end_p="${BASH_REMATCH[2]}"
       iptables -t nat -C PREROUTING -p udp --dport "${start_p}:${end_p}" -j REDIRECT --to-ports "${HYPT}" 2>/dev/null || \
         iptables -t nat -A PREROUTING -p udp --dport "${start_p}:${end_p}" -j REDIRECT --to-ports "${HYPT}"
+      command -v ip6tables >/dev/null 2>&1 && {
+        ip6tables -t nat -C PREROUTING -p udp --dport "${start_p}:${end_p}" -j REDIRECT --to-ports "${HYPT}" 2>/dev/null || \
+          ip6tables -t nat -A PREROUTING -p udp --dport "${start_p}:${end_p}" -j REDIRECT --to-ports "${HYPT}" 2>/dev/null || true
+      }
     elif [[ "${tok}" =~ ^[0-9]+$ ]]; then
       iptables -t nat -C PREROUTING -p udp --dport "${tok}" -j REDIRECT --to-ports "${HYPT}" 2>/dev/null || \
         iptables -t nat -A PREROUTING -p udp --dport "${tok}" -j REDIRECT --to-ports "${HYPT}"
+      command -v ip6tables >/dev/null 2>&1 && {
+        ip6tables -t nat -C PREROUTING -p udp --dport "${tok}" -j REDIRECT --to-ports "${HYPT}" 2>/dev/null || \
+          ip6tables -t nat -A PREROUTING -p udp --dport "${tok}" -j REDIRECT --to-ports "${HYPT}" 2>/dev/null || true
+      }
     fi
   done
   c_ok "已配置 Hysteria2 端口跳跃: ${HYJPT} -> ${HYPT}"
@@ -737,7 +801,12 @@ open_firewall_if_requested() {
   fi
 
   local p opened=""
-  for p in "${VLPT}" "${XHPT}" "${XCPT}" "${ANPT}" "${SNPT}" "${ARPT}" "${SSPT}"; do
+  local tcp_ports=("${VLPT}" "${XHPT}" "${XCPT}" "${ANPT}" "${SNPT}" "${NVPT}" "${ARPT}" "${SSPT}")
+  [[ -n "${VXPT}" && ( "${ARGO_MODE}" == "off" || "${ARGO_TARGET}" != "vxpt" ) ]] && tcp_ports+=("${VXPT}")
+  [[ -n "${VWPT}" && ( "${ARGO_MODE}" == "off" || "${ARGO_TARGET}" != "vwpt" ) ]] && tcp_ports+=("${VWPT}")
+  [[ -n "${VMPT}" && ( "${ARGO_MODE}" == "off" || "${ARGO_TARGET}" != "vmpt" ) ]] && tcp_ports+=("${VMPT}")
+
+  for p in "${tcp_ports[@]}"; do
     [[ -n "${p}" ]] && { _fw_allow_port tcp "${p}"; opened="${opened} ${p}/tcp"; }
   done
   for p in "${XUPT}" "${XCPT}" "${HYPT}" "${TUPT}" "${NVPT}" "${SSPT}"; do
@@ -745,8 +814,9 @@ open_firewall_if_requested() {
   done
   if [[ -n "${HYPT}" && -n "${HYJPT}" ]]; then
     local IFS=' '
+    local hyjpt_spaced="${HYJPT//,/ }"
     local tok
-    for tok in ${HYJPT}; do
+    for tok in ${hyjpt_spaced}; do
       if [[ "${tok}" =~ ^[0-9]+([:-][0-9]+)?$ ]]; then
         _fw_allow_port udp "${tok}"
         opened="${opened} ${tok}/udp"
@@ -871,6 +941,28 @@ EOF
       systemctl daemon-reload
       systemctl enable netboxkit-argo.service >/dev/null 2>&1 || true
       systemctl restart netboxkit-argo.service
+      if [[ "${ARGO_MODE}" == "temp" ]] && command -v journalctl >/dev/null 2>&1; then
+        local try_host="" i
+        for i in 1 2 3 4 5 6; do
+          try_host="$(journalctl -u netboxkit-argo.service -n 40 --no-pager 2>/dev/null | grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' | tail -n1 || true)"
+          try_host="${try_host#https://}"
+          [[ -n "${try_host}" ]] && break
+          sleep 1
+        done
+        if [[ -n "${try_host}" ]]; then
+          ARGO_DOMAIN="${try_host}"
+          c_ok "已获取 Argo 临时隧道域名: ${try_host}"
+          if [[ -f "${APP_DIR}/sub-links.txt" ]]; then
+            local raw_links updated_links
+            raw_links="$(cat "${APP_DIR}/sub-links.txt")"
+            updated_links="${raw_links//<TRYCLOUDFLARE_DOMAIN>/${try_host}}"
+            printf '%s\n' "${updated_links}" > "${APP_DIR}/sub-links.txt"
+            printf '%s\n' "$(b64_enc "${updated_links}")" > "${APP_DIR}/sub/${SUB_ID}/sub"
+          fi
+        else
+          c_warn "暂未捕获 TryCloudflare 域名，稍后可执行 journalctl -u netboxkit-argo -n 20 查看。"
+        fi
+      fi
     fi
   else
     systemctl disable --now netboxkit-argo.service 2>/dev/null || true
@@ -980,7 +1072,7 @@ run_install_flow() {
   resolve_all_ports
   install_deps
   local need_xray="no" need_sb="no"
-  [[ -n "${VLPT}${XHPT}${VXPT}${VWPT}${XUPT}${XCPT}${ARPT}" ]] && need_xray="yes"
+  [[ -n "${VLPT}${XHPT}${VXPT}${VWPT}${XUPT}${XCPT}" ]] && need_xray="yes"
   [[ -n "${VMPT}${HYPT}${TUPT}${ANPT}${SNPT}${NVPT}${ARPT}${SSPT}${SOPT}" ]] && need_sb="yes"
   [[ "${need_xray}" == "yes" ]] && install_xray
   [[ "${need_sb}" == "yes" ]] && install_singbox

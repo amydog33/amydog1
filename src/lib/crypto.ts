@@ -273,10 +273,10 @@ export function validateConfig(config: NetBoxKitConfig): Record<string, string> 
 
   const versionRegex = /^v?\d+\.\d+\.\d+(-[a-zA-Z0-9.]+)?$/;
   if (!versionRegex.test(config.xrayVersion.trim())) {
-    errors.xrayVersion = 'Xray 版本需为固定版本号（如 v26.10.31），禁止 latest。';
+    errors.xrayVersion = 'Xray 版本需为固定版本号（如 v26.11.9），禁止 latest。';
   }
   if (!versionRegex.test(config.singboxVersion.trim())) {
-    errors.singboxVersion = 'sing-box 版本需为固定版本号（如 v1.13.0），禁止 latest。';
+    errors.singboxVersion = 'sing-box 版本需为固定版本号（如 v1.14.0），禁止 latest。';
   }
   if (!/^\d{4}\.\d+\.\d+$/.test(config.cloudflaredVersion.trim())) {
     errors.cloudflaredVersion = 'cloudflared 版本需为固定年份标签（如 2026.9.3）。';
