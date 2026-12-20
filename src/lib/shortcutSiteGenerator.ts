@@ -35,7 +35,7 @@ export function buildStandaloneShortcutHtml(config: NetBoxKitConfig): string {
             <div class="tile-port">
               <span>端口</span>
               <div class="port-wrap">
-                <input type="number" min="1" max="65535" class="port-in" data-port="${p.key}" value="${config[p.key].enabled && config[p.key].port > 0 ? config[p.key].port : ''}" placeholder="${escapeHtml(p.placeholder)}" />
+                <input type="text" inputmode="numeric" maxlength="5" class="port-in" data-port="${p.key}" value="${config[p.key].enabled && config[p.key].port > 0 ? config[p.key].port : ''}" placeholder="${escapeHtml(p.placeholder)}" />
                 <button type="button" class="port-clear" data-clear="${p.key}" title="清空端口改为随机">×</button>
               </div>
             </div>
@@ -384,7 +384,7 @@ ${warpOpts}
               </div>
               <div class="field">
                 <label for="f-subpt"><span>订阅端口</span><span class="key">subpt</span></label>
-                <input id="f-subpt" class="input" value="${escapeHtml(subPortVal)}" placeholder="留空默认 18080" />
+                <input id="f-subpt" type="text" inputmode="numeric" maxlength="5" class="input" value="${escapeHtml(subPortVal)}" placeholder="留空默认 18080" />
               </div>
             </div>
           </div>
@@ -726,19 +726,24 @@ ${warpOpts}
 
       document.querySelectorAll('[data-port]').forEach((inp) => {
         inp.addEventListener('input', () => {
+          const digits = inp.value.replace(/\\D/g, '').slice(0, 5);
+          if (inp.value !== digits) inp.value = digits;
           const k = inp.getAttribute('data-port');
           const chk = document.querySelector('[data-proto="' + k + '"]');
-          if (chk && inp.value.trim() !== '') chk.checked = true;
+          if (chk && digits !== '') chk.checked = true;
         });
       });
 
       document.getElementById('f-hyjpt').addEventListener('input', (e) => {
         if (e.target.value.trim()) document.querySelector('[data-proto="hypt"]').checked = true;
       });
-      ['f-subid', 'f-subpt'].forEach((id) => {
-        document.getElementById(id).addEventListener('input', (e) => {
-          if (e.target.value.trim()) document.getElementById('f-sub').value = 'yes';
-        });
+      document.getElementById('f-subid').addEventListener('input', (e) => {
+        if (e.target.value.trim()) document.getElementById('f-sub').value = 'yes';
+      });
+      document.getElementById('f-subpt').addEventListener('input', (e) => {
+        const digits = e.target.value.replace(/\\D/g, '').slice(0, 5);
+        if (e.target.value !== digits) e.target.value = digits;
+        if (digits) document.getElementById('f-sub').value = 'yes';
       });
       document.getElementById('f-argo-mode').addEventListener('change', ensureArgoTargetChecked);
       document.getElementById('f-argo-target').addEventListener('change', ensureArgoTargetChecked);

@@ -246,13 +246,13 @@ export function ConfigSidebar({
                   </label>
                   <input
                     aria-label={`${proto.label} 端口`}
-                    type="number"
-                    min={1}
-                    max={65535}
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={5}
                     placeholder={proto.placeholder}
                     value={val.port > 0 ? val.port : ''}
                     onChange={(e) => {
-                      const raw = e.target.value.trim();
+                      const raw = e.target.value.replace(/\D/g, '').slice(0, 5);
                       const port = raw === '' ? 0 : Number(raw);
                       onChange(proto.key, {
                         ...val,
@@ -535,13 +535,13 @@ export function ConfigSidebar({
               </label>
               <input
                 aria-label="订阅服务端口"
-                type="number"
-                min={1}
-                max={65535}
+                type="text"
+                inputMode="numeric"
+                maxLength={5}
                 placeholder="18080"
                 value={config.subPort > 0 ? config.subPort : ''}
                 onChange={(e) => {
-                  const raw = e.target.value.trim();
+                  const raw = e.target.value.replace(/\D/g, '').slice(0, 5);
                   const p = raw === '' ? 0 : Number(raw) || 0;
                   onChange('subPort', p);
                   if (raw !== '' && !config.subEnabled) {
@@ -641,9 +641,14 @@ export function ConfigSidebar({
                 </label>
                 <input
                   id="cfg-warp-mtu"
-                  type="number"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={4}
                   value={config.warpMtu}
-                  onChange={(e) => onChange('warpMtu', Number(e.target.value))}
+                  onChange={(e) => {
+                    const digits = e.target.value.replace(/\D/g, '').slice(0, 4);
+                    onChange('warpMtu', digits === '' ? 0 : Number(digits));
+                  }}
                   className={`${inputBase} font-mono tabular-nums ${errors.warpMtu ? 'border-red-500' : 'border-slate-300'}`}
                 />
               </div>

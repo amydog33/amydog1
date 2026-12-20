@@ -120,14 +120,14 @@ function ProtocolTile({
         <span className="shrink-0 whitespace-nowrap text-[10.5px] text-[#8fa39a]">端口</span>
         <div className="relative flex-1">
           <input
-            type="number"
-            min={1}
-            max={65535}
+            type="text"
+            inputMode="numeric"
+            maxLength={5}
             aria-label={`${meta.label} 端口`}
             value={toggle.port > 0 ? toggle.port : ''}
             placeholder={meta.placeholder}
             onChange={(e) => {
-              const raw = e.target.value.trim();
+              const raw = e.target.value.replace(/\D/g, '').slice(0, 5);
               const val = raw === '' ? 0 : Number(raw);
               onChange(meta.key, {
                 ...toggle,
@@ -702,12 +702,12 @@ export function ShortcutSiteView({
                     </label>
                     <input
                       id="sc-subpt"
-                      type="number"
-                      min={1}
-                      max={65535}
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={5}
                       value={config.subPort > 0 ? config.subPort : ''}
                       onChange={(e) => {
-                        const raw = e.target.value.trim();
+                        const raw = e.target.value.replace(/\D/g, '').slice(0, 5);
                         const port = raw === '' ? 0 : Number(raw) || 0;
                         onReplaceConfig({
                           ...config,
