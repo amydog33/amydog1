@@ -427,7 +427,7 @@ install_wgcf() {
   load_pinned_hashes
   tmp="$(mktemp)"
   c_info "下载官方 wgcf ${WGCF_VERSION} (${arch})..."
-  secure_fetch "https://github.com/ViRb3/wgcf/releases/download/${WGCF_VERSION}/wgcf_2.2.32_linux_${arch}" "${tmp}"
+  secure_fetch "https://github.com/ViRb3/wgcf/releases/download/${WGCF_VERSION}/wgcf_${WGCF_VER_NUM}_linux_${arch}" "${tmp}"
   var_name="WGCF_SHA256_${arch}"
   expected="${!var_name:-}"
   verify_sha256 "${tmp}" "${expected}"
@@ -629,7 +629,7 @@ build_local_configs_and_links() {
   j_ss_key="$(json_esc "${ss_key}")"
   j_snell="$(json_esc "${snell_psk:-${UUID:0:24}}")"
 
-  local x_in=() s_in=() links=() host lp
+  local x_in=() s_in=() links=()
   if [[ -n "${VLPT}" ]]; then
     x_in+=("{\"tag\":\"in-vlpt\",\"listen\":\"0.0.0.0\",\"port\":${VLPT},\"protocol\":\"vless\",\"settings\":{\"clients\":[{\"id\":\"${j_uuid}\",\"flow\":\"xtls-rprx-vision\"}],\"decryption\":\"none\"},\"streamSettings\":{\"network\":\"tcp\",\"security\":\"reality\",\"realitySettings\":{\"show\":false,\"dest\":\"${j_reym}:443\",\"xver\":0,\"serverNames\":[\"${j_reym}\"],\"privateKey\":\"${j_rpriv}\",\"shortIds\":[\"${j_sid}\"]}},\"sniffing\":{\"enabled\":true,\"destOverride\":[\"http\",\"tls\",\"quic\"]}}")
     links+=("vless://${UUID}@${server_ip}:${VLPT}?encryption=none&flow=xtls-rprx-vision&security=reality&sni=${eff_reym}&fp=chrome&pbk=${REALITY_PUBLIC_KEY}&sid=${eff_sid}&type=tcp#$(url_enc "$(_node_label 'vl-reality')")")
@@ -666,13 +666,14 @@ build_local_configs_and_links() {
   fi
 
   if [[ -n "${VMPT}" ]]; then
+    local vm_json=""
     if [[ "${ARGO_MODE}" != "off" && "${ARGO_TARGET}" == "vmpt" ]]; then
       s_in+=("{\"type\":\"vmess\",\"tag\":\"in-vmpt\",\"listen\":\"127.0.0.1\",\"listen_port\":${VMPT},\"users\":[{\"uuid\":\"${j_uuid}\",\"alterId\":0}],\"transport\":{\"type\":\"ws\",\"path\":\"/vmess-ws\"}}")
-      local vm_json="{\"v\":\"2\",\"ps\":\"$(json_esc "$(_node_label 'vm-ws')")\",\"add\":\"$(json_esc "${eff_cf_host}")\",\"port\":\"443\",\"id\":\"${j_uuid}\",\"aid\":\"0\",\"scy\":\"auto\",\"net\":\"ws\",\"type\":\"none\",\"host\":\"$(json_esc "${eff_argo_domain}")\",\"path\":\"/vmess-ws\",\"tls\":\"tls\",\"sni\":\"$(json_esc "${eff_argo_domain}")\"}"
+      vm_json="{\"v\":\"2\",\"ps\":\"$(json_esc "$(_node_label 'vm-ws')")\",\"add\":\"$(json_esc "${eff_cf_host}")\",\"port\":\"443\",\"id\":\"${j_uuid}\",\"aid\":\"0\",\"scy\":\"auto\",\"net\":\"ws\",\"type\":\"none\",\"host\":\"$(json_esc "${eff_argo_domain}")\",\"path\":\"/vmess-ws\",\"tls\":\"tls\",\"sni\":\"$(json_esc "${eff_argo_domain}")\"}"
       links+=("vmess://$(b64_enc "${vm_json}")")
     else
       s_in+=("{\"type\":\"vmess\",\"tag\":\"in-vmpt\",\"listen\":\"::\",\"listen_port\":${VMPT},\"users\":[{\"uuid\":\"${j_uuid}\",\"alterId\":0}],\"transport\":{\"type\":\"ws\",\"path\":\"/vmess-ws\"}}")
-      local vm_json="{\"v\":\"2\",\"ps\":\"$(json_esc "$(_node_label 'vm-ws')")\",\"add\":\"$(json_esc "${server_ip}")\",\"port\":\"${VMPT}\",\"id\":\"${j_uuid}\",\"aid\":\"0\",\"scy\":\"auto\",\"net\":\"ws\",\"type\":\"none\",\"host\":\"$(json_esc "${server_ip}")\",\"path\":\"/vmess-ws\",\"tls\":\"\",\"sni\":\"\"}"
+      vm_json="{\"v\":\"2\",\"ps\":\"$(json_esc "$(_node_label 'vm-ws')")\",\"add\":\"$(json_esc "${server_ip}")\",\"port\":\"${VMPT}\",\"id\":\"${j_uuid}\",\"aid\":\"0\",\"scy\":\"auto\",\"net\":\"ws\",\"type\":\"none\",\"host\":\"$(json_esc "${server_ip}")\",\"path\":\"/vmess-ws\",\"tls\":\"\",\"sni\":\"\"}"
       links+=("vmess://$(b64_enc "${vm_json}")")
     fi
   fi

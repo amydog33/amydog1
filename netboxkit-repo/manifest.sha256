@@ -1,5 +1,8 @@
+# NetBoxKit Integrity Manifest (SHA-256)
+# Repository: https://github.com/amydog33/amydog1 (main)
+# Verify on VPS: sha256sum -c manifest.sha256
 f6343517eeaf72b698585fe6e4470b1871b28cbbf40030f24d8afaeec12cdc55  index.html
-fb3f4dd1146807bfa3ccd0350258e3fabd7232080fe0aedc495b0f3e18cd4886  netbox.sh
+b7cf5ef1b48d7f8c51fd8d7eda08fff0fc8aa179d088a5cc8c6e6768f55a3cae  netbox.sh
 42c84b66d1179819a7140a024cac9800b876cc08e1af9aaf85768111b9a0d26c  scripts/update-upstream-hashes.sh
 9cfa63b265e3bae289a77058f59dd58ae0c317f4f87a1a9626da18313f95c23e  paas.sh
 d7eefd75708a6a9d11213054691e8f4a69f9427cc61e6f3535092b6e3deef365  paash.sh
