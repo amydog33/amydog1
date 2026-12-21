@@ -786,7 +786,7 @@ curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \\
 EXPECTED_SHA="$(awk '$2 == "netbox.sh" {print $1; exit}' "\${TMP_DIR}/manifest.sha256")"
 ACTUAL_SHA="$(sha256sum "\${TMP_DIR}/netbox.sh" | awk '{print $1}')"
 if [[ -z "\${EXPECTED_SHA}" || "\${ACTUAL_SHA}" != "\${EXPECTED_SHA}" ]]; then
-  echo "[ERR] netbox.sh SHA-256 校验失败，拒绝执行！" >&2
+  echo "[错误] netbox.sh SHA-256 校验失败，拒绝执行！" >&2
   exit 1
 fi
 
@@ -819,7 +819,7 @@ curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \\
 EXPECTED_SHA="$(awk '$2 == "netbox.sh" {print $1; exit}' "\${APP_HOME}/manifest.sha256")"
 ACTUAL_SHA="$(sha256sum "\${APP_HOME}/netbox.sh" | awk '{print $1}')"
 if [[ -z "\${EXPECTED_SHA}" || "\${ACTUAL_SHA}" != "\${EXPECTED_SHA}" ]]; then
-  echo "[ERR] netbox.sh SHA-256 校验失败，拒绝启动！" >&2
+  echo "[错误] netbox.sh SHA-256 校验失败，拒绝启动！" >&2
   exit 1
 fi
 
@@ -1068,11 +1068,30 @@ readonly APP_DIR="/etc/netboxkit"
 readonly BIN_DIR="/usr/local/bin"
 readonly HASH_FILE="\${APP_DIR}/upstream-hashes.env"
 
+# ---------- 终端彩色与状态高亮 ----------
+if [[ -t 1 ]] || [[ -n "\${SSH_TTY:-}" ]] || [[ "\${TERM:-}" =~ ^(xterm|vt|screen|tmux|linux|rxvt) ]]; then
+  C_RESET="\\033[0m"
+  C_BOLD="\\033[1m"
+  C_DIM="\\033[2m"
+  C_RED="\\033[31m"
+  C_GREEN="\\033[32m"
+  C_YELLOW="\\033[33m"
+  C_CYAN="\\033[36m"
+else
+  C_RESET=""
+  C_BOLD=""
+  C_DIM=""
+  C_RED=""
+  C_GREEN=""
+  C_YELLOW=""
+  C_CYAN=""
+fi
+
 USED_PORTS=" "
-c_info() { printf '[INFO] %s\\n' "$*"; }
-c_ok()   { printf '[OK]   %s\\n' "$*"; }
-c_warn() { printf '[WARN] %s\\n' "$*" >&2; }
-c_err()  { printf '[ERR]  %s\\n' "$*" >&2; exit 1; }
+c_info() { printf "%b[信息]%b %s\\n" "\${C_CYAN}" "\${C_RESET}" "$*"; }
+c_ok()   { printf "%b[成功]%b %s\\n" "\${C_GREEN}" "\${C_RESET}" "$*"; }
+c_warn() { printf "%b[提示]%b %s\\n" "\${C_YELLOW}" "\${C_RESET}" "$*" >&2; }
+c_err()  { printf "%b[错误]%b %s\\n" "\${C_RED}" "\${C_RESET}" "$*" >&2; exit 1; }
 
 pick_free_port() {
   local p try=0
@@ -1569,6 +1588,11 @@ url_enc() {
   printf '%s' "\${out}"
 }
 
+url_dec() {
+  local s="\${1//+/ }"
+  printf '%b' "\${s//%/\\\\x}" 2>/dev/null || printf '%s' "$1"
+}
+
 b64_enc() {
   printf '%s' "$1" | base64 -w 0 2>/dev/null || printf '%s' "$1" | base64 | tr -d '\\r\\n'
 }
@@ -1945,11 +1969,13 @@ EOF
 
   systemctl daemon-reload
   if (( X_IN_COUNT > 0 )); then
-    if "\${BIN_DIR}/xray" run -test -c "\${APP_DIR}/xray/config.json"; then
+    local xray_chk_msg=""
+    if xray_chk_msg="$("\${BIN_DIR}/xray" run -test -c "\${APP_DIR}/xray/config.json" 2>&1)"; then
+      c_ok "Xray 核心配置校验通过"
       systemctl enable netboxkit-xray.service >/dev/null 2>&1 || true
       systemctl restart netboxkit-xray.service
     else
-      c_warn "Xray 配置校验未通过，已跳过启动 netboxkit-xray 服务。"
+      c_warn "Xray 配置校验未通过: \${xray_chk_msg}"
     fi
   else
     systemctl disable --now netboxkit-xray.service 2>/dev/null || true
@@ -1957,11 +1983,13 @@ EOF
   fi
 
   if (( S_IN_COUNT > 0 )); then
-    if "\${BIN_DIR}/sing-box" check -c "\${APP_DIR}/sing-box/config.json"; then
+    local sb_chk_msg=""
+    if sb_chk_msg="$("\${BIN_DIR}/sing-box" check -c "\${APP_DIR}/sing-box/config.json" 2>&1)"; then
+      c_ok "sing-box 核心配置校验通过"
       systemctl enable netboxkit-singbox.service >/dev/null 2>&1 || true
       systemctl restart netboxkit-singbox.service
     else
-      c_warn "sing-box 配置校验未通过，已跳过启动 netboxkit-singbox 服务。"
+      c_warn "sing-box 配置校验未通过: \${sb_chk_msg}"
     fi
   else
     systemctl disable --now netboxkit-singbox.service 2>/dev/null || true
@@ -2095,38 +2123,239 @@ restart_services() {
   fi
 }
 
+_format_warp_label() {
+  case "\${WARP_MODE:-}" in
+    s) echo "Sing-box WARP 双栈 / Xray 本地直连" ;;
+    s4) echo "Sing-box WARP IPv4 / Xray 本地直连" ;;
+    s6) echo "Sing-box WARP IPv6 / Xray 本地直连" ;;
+    x) echo "Sing-box 本地直连 / Xray WARP 双栈" ;;
+    x4) echo "Sing-box 本地直连 / Xray WARP IPv4" ;;
+    x6) echo "Sing-box 本地直连 / Xray WARP IPv6" ;;
+    sx) echo "双核均走 WARP 双栈 (IPv4 + IPv6)" ;;
+    s4x4) echo "Sing-box WARP IPv4 / Xray WARP IPv4" ;;
+    s6x6) echo "Sing-box WARP IPv6 / Xray WARP IPv6" ;;
+    s4x6) echo "Sing-box WARP IPv4 / Xray WARP IPv6" ;;
+    s6x4) echo "Sing-box WARP IPv6 / Xray WARP IPv4" ;;
+    s4x) echo "Sing-box WARP IPv4 / Xray WARP 双栈" ;;
+    s6x) echo "Sing-box WARP IPv6 / Xray WARP 双栈" ;;
+    sx4) echo "Sing-box WARP 双栈 / Xray WARP IPv4" ;;
+    sx6) echo "Sing-box WARP 双栈 / Xray WARP IPv6" ;;
+    *) echo "直连模式 (服务器原生 IP 出站)" ;;
+  esac
+}
+
+_print_service_status() {
+  local svc="$1" label="$2" port_info="\${3:-}"
+  if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files "\${svc}.service" >/dev/null 2>&1; then
+    if systemctl is-active --quiet "\${svc}.service"; then
+      printf "  %b●%b %-24s : %b[运行中]%b%s\\n" "\${C_GREEN}" "\${C_RESET}" "\${label}" "\${C_GREEN}" "\${C_RESET}" "\${port_info}"
+    else
+      printf "  %b○%b %-24s : %b[未运行]%b\\n" "\${C_DIM}" "\${C_RESET}" "\${label}" "\${C_DIM}" "\${C_RESET}"
+    fi
+  else
+    printf "  %b○%b %-24s : %b[未启用]%b\\n" "\${C_DIM}" "\${C_RESET}" "\${label}" "\${C_DIM}" "\${C_RESET}"
+  fi
+}
+
+_parse_and_print_node() {
+  local idx="$1" link="$2"
+  local scheme="" name="" detail="" host_port="" tag=""
+
+  if [[ "\${link}" == vless://* ]]; then
+    tag="\${link##*#}"
+    name="$(url_dec "\${tag}")"
+    local hp="\${link#*@}"
+    host_port="\${hp%%\\?*}"
+    scheme="VLESS"
+    if [[ "\${link}" == *"security=reality"* ]]; then
+      local sni=""
+      [[ "\${link}" =~ sni=([^&]+) ]] && sni="\${BASH_REMATCH[1]}"
+      detail="Reality 伪装 (SNI: \${sni:-www.microsoft.com}) · flow: xtls-rprx-vision"
+    elif [[ "\${link}" == *"security=tls"* ]]; then
+      detail="TLS 传输"
+    else
+      detail="直连 / Argo 回源传输"
+    fi
+  elif [[ "\${link}" == hysteria2://* ]]; then
+    tag="\${link##*#}"
+    name="$(url_dec "\${tag}")"
+    local hp="\${link#*@}"
+    host_port="\${hp%%\\?*}"
+    scheme="Hysteria 2"
+    detail="QUIC/UDP 高速传输 · BBR 拥塞控制"
+  elif [[ "\${link}" == tuic://* ]]; then
+    tag="\${link##*#}"
+    name="$(url_dec "\${tag}")"
+    local hp="\${link#*@}"
+    host_port="\${hp%%\\?*}"
+    scheme="Tuic v5"
+    detail="QUIC 协议 · BBR 拥塞控制"
+  elif [[ "\${link}" == vmess://* ]]; then
+    scheme="VMess"
+    local vm_raw="\${link#vmess://}"
+    local vm_dec=""
+    local re_ps='"ps"[[:space:]]*:[[:space:]]*"([^"]+)"'
+    local re_add='"add"[[:space:]]*:[[:space:]]*"([^"]+)"'
+    local re_port='"port"[[:space:]]*:[[:space:]]*"?([0-9]+)"?'
+    vm_dec="$(b64_dec "\${vm_raw}" 2>/dev/null || true)"
+    if [[ -n "\${vm_dec}" ]]; then
+      [[ "\${vm_dec}" =~ \${re_ps} ]] && name="\${BASH_REMATCH[1]}"
+      local v_add="" v_port=""
+      [[ "\${vm_dec}" =~ \${re_add} ]] && v_add="\${BASH_REMATCH[1]}"
+      [[ "\${vm_dec}" =~ \${re_port} ]] && v_port="\${BASH_REMATCH[1]}"
+      [[ -n "\${v_add}" && -n "\${v_port}" ]] && host_port="\${v_add}:\${v_port}"
+      detail="WebSocket · 支持 CDN / Argo 回源"
+    else
+      name="VMess-WS 节点"
+      detail="WebSocket · 支持 CDN / Argo 回源"
+    fi
+  elif [[ "\${link}" == ss://* ]]; then
+    tag="\${link##*#}"
+    name="$(url_dec "\${tag}")"
+    local hp="\${link#*@}"
+    host_port="\${hp%%\\?*}"
+    scheme="Shadowsocks-2022"
+    detail="AEAD 2022 强加密直连 (blake3-aes-128-gcm)"
+  elif [[ "\${link}" == snell://* ]]; then
+    tag="\${link##*#}"
+    name="$(url_dec "\${tag}")"
+    local hp="\${link#*@}"
+    host_port="\${hp%%\\?*}"
+    scheme="Snell v6"
+    detail="极简高性能流代理协议"
+  elif [[ "\${link}" == naive*://* ]]; then
+    tag="\${link##*#}"
+    name="$(url_dec "\${tag}")"
+    local hp="\${link#*@}"
+    host_port="\${hp%%\\?*}"
+    scheme="NaiveProxy"
+    detail="Chrome 网络栈伪装 · 高强度抗审查"
+  elif [[ "\${link}" == anytls://* ]]; then
+    tag="\${link##*#}"
+    name="$(url_dec "\${tag}")"
+    local hp="\${link#*@}"
+    host_port="\${hp%%\\?*}"
+    scheme="AnyTLS"
+    if [[ "\${link}" == *"security=reality"* ]]; then
+      detail="Reality 伪装 · 原生 TLS 流量模拟"
+    else
+      detail="通用 TLS 隧道"
+    fi
+  else
+    tag="\${link##*#}"
+    name="$(url_dec "\${tag}")"
+    scheme="\${link%%://*}"
+    detail="标准代理协议"
+  fi
+
+  [[ -z "\${name}" ]] && name="节点 \${idx}"
+  printf "%b[节点 %d] %s (%s)%b\\n" "\${C_BOLD}" "\${idx}" "\${name}" "\${scheme}" "\${C_RESET}"
+  [[ -n "\${host_port}" ]] && printf "  ● 节点地址 : %s\\n" "\${host_port}"
+  [[ -n "\${detail}" ]] && printf "  ● 协议特性 : %s\\n" "\${detail}"
+  printf "  ● 导入链接 (双击下方整行链接复制导入客户端):\\n"
+  printf "    %b%s%b\\n\\n" "\${C_CYAN}" "\${link}" "\${C_RESET}"
+}
+
 show_nodes_and_status() {
-  echo "========================================"
-  echo "NetBoxKit 节点与状态 (\${CMD_ALIAS})"
-  echo "WARP 组合: \${WARP_MODE:-local-direct}"
-  echo "========================================"
-  for svc in netboxkit-xray netboxkit-singbox netboxkit-argo netboxkit-sub; do
-    if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files "\${svc}.service" >/dev/null 2>&1; then
-      systemctl is-active --quiet "\${svc}.service" && echo "\${svc}: 运行中" || echo "\${svc}: 未运行"
-    fi
-  done
-  if [[ -f "\${APP_DIR}/sub-links.txt" ]]; then
-    echo "--- 节点模板 ---"
-    cat "\${APP_DIR}/sub-links.txt"
+  printf "\\n%b================================================================%b\\n" "\${C_CYAN}" "\${C_RESET}"
+  printf "%b%b              NetBoxKit 节点管理工作台 (命令: %s)%b\\n" "\${C_BOLD}" "\${C_GREEN}" "\${CMD_ALIAS}" "\${C_RESET}"
+  printf "%b================================================================%b\\n" "\${C_CYAN}" "\${C_RESET}"
+
+  printf "%b【核心服务运行状态】%b\\n" "\${C_BOLD}" "\${C_RESET}"
+  _print_service_status "netboxkit-xray" "Xray-core 代理核心" ""
+  _print_service_status "netboxkit-singbox" "sing-box 代理核心" ""
+  _print_service_status "netboxkit-argo" "Cloudflare Argo 隧道" ""
+  _print_service_status "netboxkit-sub" "本地聚合订阅服务" " (127.0.0.1:\${SUB_PORT:-18080})"
+
+  printf "\\n%b【服务器网络与出口信息】%b\\n" "\${C_BOLD}" "\${C_RESET}"
+  local trace_data="" tr_ip="" tr_loc="" tr_colo="" tr_warp=""
+  trace_data="$(curl --fail --silent --proto '=https' --tlsv1.2 --max-time 5 https://www.cloudflare.com/cdn-cgi/trace 2>/dev/null || true)"
+  if [[ -n "\${trace_data}" ]]; then
+    tr_ip="$(printf '%s\n' "\${trace_data}" | awk -F'=' '$1=="ip"{print $2;exit}')"
+    tr_loc="$(printf '%s\n' "\${trace_data}" | awk -F'=' '$1=="loc"{print $2;exit}')"
+    tr_colo="$(printf '%s\n' "\${trace_data}" | awk -F'=' '$1=="colo"{print $2;exit}')"
+    tr_warp="$(printf '%s\n' "\${trace_data}" | awk -F'=' '$1=="warp"{print $2;exit}')"
   fi
-  if [[ "\${SUB_ENABLED}" == "yes" && -n "\${SUB_ID}" ]]; then
-    echo "--- 本地回环订阅地址（仅本机 SSH 转发可用） ---"
-    echo "http://127.0.0.1:\${SUB_PORT:-18080}/\${SUB_ID}/sub"
+  local warp_status="直连模式（未开启 WARP）"
+  if [[ "\${tr_warp}" == "on" || "\${tr_warp}" == "plus" ]]; then
+    warp_status="已激活 WARP 出口 (\${tr_warp})"
   fi
-  if command -v ss >/dev/null 2>&1; then
-    local active_ports=() p
-    for p in "\${VLPT}" "\${XHPT}" "\${VXPT}" "\${VWPT}" "\${XUPT}" "\${XCPT}" "\${VMPT}" "\${HYPT}" "\${TUPT}" "\${ANPT}" "\${SNPT}" "\${NVPT}" "\${ARPT}" "\${SSPT}" "\${SOPT}"; do
-      [[ -n "\${p}" ]] && active_ports+=("\${p}")
+  printf "  %b●%b 服务器公网 IP : %s\\n" "\${C_CYAN}" "\${C_RESET}" "\${tr_ip:-未知}"
+  printf "  %b●%b 节点归属区域   : %s (Cloudflare 机房: %s)\\n" "\${C_CYAN}" "\${C_RESET}" "\${tr_loc:-未知}" "\${tr_colo:-未知}"
+  printf "  %b●%b 出口链路组合   : %s\\n" "\${C_CYAN}" "\${C_RESET}" "$(_format_warp_label)"
+  if [[ "\${tr_warp}" == "on" || "\${tr_warp}" == "plus" ]]; then
+    printf "  %b●%b WARP 出口实测  : %b%s%b\\n" "\${C_CYAN}" "\${C_RESET}" "\${C_GREEN}" "\${warp_status}" "\${C_RESET}"
+  fi
+
+  local active_ports=()
+  [[ -n "\${VLPT}" ]] && active_ports+=("VLPT|\${VLPT}|TCP|VLESS-TCP-Reality")
+  [[ -n "\${XHPT}" ]] && active_ports+=("XHPT|\${XHPT}|TCP|VLESS-XHTTP-Reality")
+  [[ -n "\${VXPT}" ]] && active_ports+=("VXPT|\${VXPT}|TCP|VLESS-XHTTP")
+  [[ -n "\${VWPT}" ]] && active_ports+=("VWPT|\${VWPT}|TCP|VLESS-WS")
+  [[ -n "\${XUPT}" ]] && active_ports+=("XUPT|\${XUPT}|UDP|VLESS-XHTTP-UDP")
+  [[ -n "\${XCPT}" ]] && active_ports+=("XCPT|\${XCPT}|TCP+UDP|VLESS-XHTTP-Dual")
+  [[ -n "\${VMPT}" ]] && active_ports+=("VMPT|\${VMPT}|TCP|VMess-WS")
+  [[ -n "\${HYPT}" ]] && active_ports+=("HYPT|\${HYPT}|UDP|Hysteria2")
+  [[ -n "\${TUPT}" ]] && active_ports+=("TUPT|\${TUPT}|UDP|Tuic-v5")
+  [[ -n "\${ANPT}" ]] && active_ports+=("ANPT|\${ANPT}|TCP|AnyTLS")
+  [[ -n "\${SNPT}" ]] && active_ports+=("SNPT|\${SNPT}|TCP|Snell-v6")
+  [[ -n "\${NVPT}" ]] && active_ports+=("NVPT|\${NVPT}|TCP|Naiveproxy")
+  [[ -n "\${ARPT}" ]] && active_ports+=("ARPT|\${ARPT}|TCP|Any-Reality")
+  [[ -n "\${SSPT}" ]] && active_ports+=("SSPT|\${SSPT}|TCP|Shadowsocks-2022")
+  [[ -n "\${SOPT}" ]] && active_ports+=("SOPT|\${SOPT}|TCP|Socks5(回环)")
+
+  if (( \${#active_ports[@]} > 0 )); then
+    printf "\\n%b【本机端口监听与状态】%b\\n" "\${C_BOLD}" "\${C_RESET}"
+    local port_item k pt pr name is_on
+    for port_item in "\${active_ports[@]}"; do
+      IFS='|' read -r k pt pr name <<< "\${port_item}"
+      is_on="no"
+      if command -v ss >/dev/null 2>&1; then
+        if ss -tuln 2>/dev/null | grep -qE ":\${pt}([[:space:]]|\$)"; then
+          is_on="yes"
+        fi
+      fi
+      if [[ "\${is_on}" == "yes" ]]; then
+        printf "  %b●%b 端口 %-5s (%-7s · %-22s) : %b正常监听中 [就绪]%b\\n" "\${C_GREEN}" "\${C_RESET}" "\${pt}" "\${pr}" "\${name}" "\${C_GREEN}" "\${C_RESET}"
+      else
+        printf "  %b○%b 端口 %-5s (%-7s · %-22s) : %b未在监听 [待检查]%b\\n" "\${C_YELLOW}" "\${C_RESET}" "\${pt}" "\${pr}" "\${name}" "\${C_YELLOW}" "\${C_RESET}"
+      fi
     done
-    if (( \${#active_ports[@]} > 0 )); then
-      echo "--- 本地监听端口检查 ---"
-      ss -tuln 2>/dev/null | grep -E ":($(join_csv "|" "\${active_ports[@]}"))([[:space:]]|\$)" || c_warn "未检测到预设端口处于监听状态，请查看 systemctl status netboxkit-xray netboxkit-singbox"
-      echo "[提示] 若公网仍不通，请在云厂商控制台安全组/防火墙（如 Oracle Cloud VCN / 阿里云 / 腾讯云）放行对应端口。"
-    fi
+    printf "  %b[安全组提示]%b 若客户端无法连接，请确认云厂商控制台（如 Oracle Cloud VCN、阿里云、腾讯云等）安全组/防火墙已放行上述端口。\\n" "\${C_YELLOW}" "\${C_RESET}"
   fi
-  echo "--- 出口 Cloudflare Trace ---"
-  curl --fail --silent --proto '=https' --tlsv1.2 --max-time 6 https://www.cloudflare.com/cdn-cgi/trace | grep -E '^(ip|loc|warp|colo)=' || true
-  echo "========================================"
+
+  printf "\\n%b----------------------------------------------------------------%b\\n" "\${C_CYAN}" "\${C_RESET}"
+  printf "%b【已就绪节点与导入链接 (支持 v2rayN / Clash / Shadowrocket / sing-box)】%b\\n" "\${C_BOLD}" "\${C_RESET}"
+  printf "%b----------------------------------------------------------------%b\\n" "\${C_CYAN}" "\${C_RESET}"
+
+  if [[ -f "\${APP_DIR}/sub-links.txt" ]]; then
+    local node_idx=0 raw_line
+    while IFS= read -r raw_line || [[ -n "\${raw_line}" ]]; do
+      [[ -z "\${raw_line}" ]] && continue
+      node_idx=$((node_idx + 1))
+      _parse_and_print_node "\${node_idx}" "\${raw_line}"
+    done < "\${APP_DIR}/sub-links.txt"
+    if (( node_idx == 0 )); then
+      printf "  %b(当前未启用任何入站协议，无可用节点。)%b\\n\\n" "\${C_DIM}" "\${C_RESET}"
+    fi
+  else
+    printf "  %b(暂无已保存节点，请先执行安装或重设参数)%b\\n\\n" "\${C_DIM}" "\${C_RESET}"
+  fi
+
+  if [[ "\${SUB_ENABLED}" == "yes" && -n "\${SUB_ID}" ]]; then
+    printf "%b【本地回环聚合订阅地址】%b\\n" "\${C_BOLD}" "\${C_RESET}"
+    printf "  ● 本机订阅 URL : %bhttp://127.0.0.1:%s/%s/sub%b\\n" "\${C_CYAN}" "\${SUB_PORT:-18080}" "\${SUB_ID}" "\${C_RESET}"
+    printf "  ● 安全说明     : 为防止公网扫描探测，订阅服务仅监听 127.0.0.1 回环；可通过本机或 SSH 隧道转发至本地客户端拉取。\\n\\n"
+  fi
+
+  printf "%b================================================================%b\\n" "\${C_CYAN}" "\${C_RESET}"
+  printf "%b【终端快捷管理】%b\\n" "\${C_BOLD}" "\${C_RESET}"
+  printf "  输入 %b%s%b 打开菜单 | %b%s list%b 查看节点 | %b%s rep%b 更新参数 | %b%s res%b 重启服务\\n" \\
+    "\${C_BOLD}" "\${CMD_ALIAS}" "\${C_RESET}" \\
+    "\${C_BOLD}" "\${CMD_ALIAS}" "\${C_RESET}" \\
+    "\${C_BOLD}" "\${CMD_ALIAS}" "\${C_RESET}" \\
+    "\${C_BOLD}" "\${CMD_ALIAS}" "\${C_RESET}"
+  printf "%b================================================================%b\\n" "\${C_CYAN}" "\${C_RESET}"
 }
 
 uninstall_all() {
@@ -2184,20 +2413,20 @@ run_install_flow() {
 
 show_menu() {
   cat <<EOF
-========================================
-  NetBoxKit 管理台 (\${CMD_ALIAS})
-  自控仓库: \${REPO_URL}
-========================================
-  list) 查看节点与服务状态
-  upx)  升级 Xray-core 官方内核
-  ups)  升级 sing-box 官方内核
-  upa)  升级 cloudflared (Argo) 官方内核
-  res)  重启全部服务
-  rep)  按当前环境变量调整配置并更新
-  del)  安全卸载并清理
-  1)    一键完整安装
-  0)    退出
-========================================
+\${C_CYAN}================================================================\${C_RESET}
+\${C_BOLD}\${C_GREEN}              NetBoxKit 节点控制台 (\${CMD_ALIAS})\${C_RESET}
+  自控仓库: \${C_CYAN}\${REPO_URL}\${C_RESET}
+\${C_CYAN}================================================================\${C_RESET}
+  \${C_BOLD}list\${C_RESET}) 查看节点列表与当前运行状态
+  \${C_BOLD}rep\${C_RESET})  按当前环境变量调整配置并更新
+  \${C_BOLD}res\${C_RESET})  重启所有已部署代理服务
+  \${C_BOLD}upx\${C_RESET})  一键升级官方最新 Xray-core 内核
+  \${C_BOLD}ups\${C_RESET})  一键升级官方最新 sing-box 内核
+  \${C_BOLD}upa\${C_RESET})  一键升级官方最新 cloudflared 内核
+  \${C_BOLD}del\${C_RESET})  安全停止并清理全部服务配置
+  \${C_BOLD}1\${C_RESET})    一键完整重新安装
+  \${C_BOLD}0\${C_RESET})    退出菜单
+\${C_CYAN}================================================================\${C_RESET}
 EOF
 }
 

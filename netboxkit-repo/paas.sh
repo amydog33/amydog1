@@ -18,7 +18,7 @@ curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
 EXPECTED_SHA="$(awk '$2 == "netbox.sh" {print $1; exit}' "${TMP_DIR}/manifest.sha256")"
 ACTUAL_SHA="$(sha256sum "${TMP_DIR}/netbox.sh" | awk '{print $1}')"
 if [[ -z "${EXPECTED_SHA}" || "${ACTUAL_SHA}" != "${EXPECTED_SHA}" ]]; then
-  echo "[ERR] netbox.sh SHA-256 校验失败，拒绝执行！" >&2
+  echo "[错误] netbox.sh SHA-256 校验失败，拒绝执行！" >&2
   exit 1
 fi
 
