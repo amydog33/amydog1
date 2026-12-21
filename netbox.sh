@@ -1275,10 +1275,7 @@ _parse_and_print_node() {
   printf "%b[节点 %d] %s (%s)%b\n" "${C_BOLD}" "${idx}" "${name}" "${scheme}" "${C_RESET}"
   [[ -n "${host_port}" ]] && printf "  ● 节点地址 : %s\n" "${host_port}"
   [[ -n "${detail}" ]] && printf "  ● 协议特性 : %s\n" "${detail}"
-  printf "  ● 节点明文链接 (请鼠标完整拖选至末尾复制，勿仅双击以免终端 '#' 截断别名):\n"
   printf '%s\n' "${link}"
-  printf "  ● Base64 聚合代码 (双击整段复制，在 v2rayN 界面直接按 Ctrl+V 即可秒导入包含别名的节点):\n"
-  printf '%s\n\n' "$(b64_enc "${link}")"
 }
 
 show_nodes_and_status() {
