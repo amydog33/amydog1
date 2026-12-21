@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -10,6 +10,7 @@ import {
   Terminal,
 } from 'lucide-react';
 import {
+  REALITY_SNI_PRESETS,
   SINGBOX_PROTOCOLS,
   WARP_COMBO_OPTIONS,
   XRAY_PROTOCOLS,
@@ -173,6 +174,15 @@ export function ShortcutSiteView({
     isPlaceholderRepoUrl(config.repoUrl) ? 'direct' : 'github',
   );
   const [protoFilter, setProtoFilter] = useState<ProtoFilter>('all');
+  const reymInputRef = useRef<HTMLInputElement | null>(null);
+
+  const trimmedReym = config.reym.trim();
+  const reymSelectValue =
+    trimmedReym === '' || trimmedReym === 'www.microsoft.com'
+      ? ''
+      : REALITY_SNI_PRESETS.some((p) => p.value === trimmedReym)
+        ? trimmedReym
+        : '__custom__';
 
   const currentOrigin =
     typeof window !== 'undefined' ? window.location.origin : 'https://localhost:3000';
@@ -550,17 +560,40 @@ export function ShortcutSiteView({
                 </div>
 
                 <div>
-                  <label htmlFor="sc-reym" className="mb-1 flex items-center justify-between text-xs font-medium text-[#c7d6cf]">
+                  <label htmlFor="sc-reym-preset" className="mb-1 flex items-center justify-between text-xs font-medium text-[#c7d6cf]">
                     <span>Reality 伪装域名</span>
                     <span className={keyCls}>reym</span>
                   </label>
+                  <select
+                    id="sc-reym-preset"
+                    aria-label="Reality 伪装域名列表"
+                    value={reymSelectValue}
+                    onChange={(e) => {
+                      const nextVal = e.target.value;
+                      if (nextVal === '__custom__') {
+                        window.setTimeout(() => reymInputRef.current?.focus(), 0);
+                        return;
+                      }
+                      onChange('reym', nextVal);
+                    }}
+                    className={selectCls}
+                  >
+                    {REALITY_SNI_PRESETS.map((preset) => (
+                      <option key={preset.value || 'default-ms'} value={preset.value}>
+                        {preset.label}
+                      </option>
+                    ))}
+                    <option value="__custom__">自定义域名（下方输入）</option>
+                  </select>
                   <input
+                    ref={reymInputRef}
                     id="sc-reym"
+                    aria-label="自定义 Reality 伪装域名"
                     type="text"
                     value={config.reym}
                     onChange={(e) => onChange('reym', e.target.value)}
-                    placeholder="www.microsoft.com"
-                    className={`${inputCls} font-mono`}
+                    placeholder="留空默认 www.microsoft.com（或选上方列表）"
+                    className={`${inputCls} mt-1.5 font-mono`}
                   />
                 </div>
 

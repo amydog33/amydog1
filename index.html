@@ -533,8 +533,25 @@
               <input id="f-name" class="input" value="" placeholder="输入则直接用作节点名（不加后缀）" />
             </div>
             <div class="field">
-              <label for="f-reym"><span>Reality 伪装域名</span><span class="key">reym</span></label>
-              <input id="f-reym" class="input" value="" placeholder="留空默认 www.microsoft.com" />
+              <label for="f-reym-preset"><span>Reality 伪装域名</span><span class="key">reym</span></label>
+              <select id="f-reym-preset" class="select" aria-label="Reality 伪装域名列表">
+                <option value="" selected>默认 · www.microsoft.com（微软）</option>
+                <option value="www.cisco.com">www.cisco.com（思科企业网络）</option>
+                <option value="www.oracle.com">www.oracle.com（甲骨文）</option>
+                <option value="www.sap.com">www.sap.com（SAP 企业软件）</option>
+                <option value="www.siemens.com">www.siemens.com（西门子工业）</option>
+                <option value="www.jetbrains.com">www.jetbrains.com（JetBrains 开发）</option>
+                <option value="www.qt.io">www.qt.io（Qt 跨平台框架）</option>
+                <option value="www.canonical.com">www.canonical.com（Canonical / Ubuntu）</option>
+                <option value="www.redhat.com">www.redhat.com（Red Hat 红帽）</option>
+                <option value="www.unity.com">www.unity.com（Unity 引擎）</option>
+                <option value="www.arduino.cc">www.arduino.cc（Arduino 开源硬件）</option>
+                <option value="www.synology.com">www.synology.com（群晖 Synology）</option>
+                <option value="www.asus.com">www.asus.com（华硕国际）</option>
+                <option value="www.logitech.com">www.logitech.com（罗技国际）</option>
+                <option value="__custom__">自定义域名（下方输入）</option>
+              </select>
+              <input id="f-reym" class="input" style="margin-top:6px" value="" placeholder="留空默认 www.microsoft.com（或选上方列表）" aria-label="自定义 Reality 伪装域名" />
             </div>
             <div class="field">
               <label for="f-hyjpt"><span>Hysteria2 端口跳跃</span><span class="key">hyjpt</span></label>
@@ -837,6 +854,17 @@
         }
       }
 
+      const REYM_PRESET_VALUES = ["www.cisco.com","www.oracle.com","www.sap.com","www.siemens.com","www.jetbrains.com","www.qt.io","www.canonical.com","www.redhat.com","www.unity.com","www.arduino.cc","www.synology.com","www.asus.com","www.logitech.com"];
+      function syncReymSelect() {
+        const inp = document.getElementById('f-reym');
+        const sel = document.getElementById('f-reym-preset');
+        if (!inp || !sel) return;
+        const v = inp.value.trim();
+        if (!v || v === 'www.microsoft.com') sel.value = '';
+        else if (REYM_PRESET_VALUES.includes(v)) sel.value = v;
+        else sel.value = '__custom__';
+      }
+
       function parseBack(text) {
         const re = /\b([a-zA-Z_][a-zA-Z0-9_]*)=(?:"([^"]*)"|'([^']*)'|([^\s;|&)]+))/g;
         const pairs = [];
@@ -885,6 +913,7 @@
             document.getElementById('f-' + k).value = v;
           }
         });
+        syncReymSelect();
         ensureArgoTargetChecked();
         render();
         toast('已反向解析粘贴的命令参数');
@@ -973,8 +1002,20 @@
         toast('已在本地生成随机 UUID');
       });
 
+      document.getElementById('f-reym-preset').addEventListener('change', (e) => {
+        const val = e.target.value;
+        const inp = document.getElementById('f-reym');
+        if (val === '__custom__') {
+          if (inp) inp.focus();
+          return;
+        }
+        if (inp) inp.value = val;
+        render();
+      });
+      document.getElementById('f-reym').addEventListener('input', syncReymSelect);
+
       document.querySelectorAll('input, select').forEach((el) => {
-        if (el.id === 'cmd-out') return;
+        if (el.id === 'cmd-out' || el.id === 'f-reym-preset') return;
         el.addEventListener('change', render);
         el.addEventListener('input', render);
       });
@@ -1014,6 +1055,7 @@
         ['f-uuid','f-name','f-reym','f-hyjpt','f-cdnym','f-cfip','f-subid','f-subpt','f-agn','f-agk'].forEach((id) => {
           document.getElementById(id).value = '';
         });
+        document.getElementById('f-reym-preset').value = '';
         document.getElementById('f-warp').value = '';
         document.getElementById('f-ippz').value = 'auto';
         document.getElementById('f-oap').value = 'no';
@@ -1025,6 +1067,7 @@
         toast('已清空全部参数');
       });
 
+      syncReymSelect();
       render();
     })();
   </script>

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ChevronDown, ChevronRight, Dices, FolderHeart, RotateCcw } from 'lucide-react';
 import {
   PROTOCOL_CATALOG,
+  REALITY_SNI_PRESETS,
   WARP_COMBO_OPTIONS,
   type ArgoMode,
   type ArgoProtocol,
@@ -440,14 +441,39 @@ export function ConfigSidebar({
 
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label htmlFor="cfg-reym" className="mb-1 block text-[11px] font-medium text-slate-700">
+                <label htmlFor="cfg-reym-preset" className="mb-1 block text-[11px] font-medium text-slate-700">
                   Reality SNI (reym)
                 </label>
+                <select
+                  id="cfg-reym-preset"
+                  aria-label="Reality 伪装域名预设"
+                  value={
+                    config.reym.trim() === '' || config.reym.trim() === 'www.microsoft.com'
+                      ? ''
+                      : REALITY_SNI_PRESETS.some((p) => p.value === config.reym.trim())
+                        ? config.reym.trim()
+                        : '__custom__'
+                  }
+                  onChange={(e) => {
+                    if (e.target.value !== '__custom__') {
+                      onChange('reym', e.target.value);
+                    }
+                  }}
+                  className={`${inputBase} mb-1.5 border-slate-300`}
+                >
+                  {REALITY_SNI_PRESETS.map((p) => (
+                    <option key={p.value || 'default-ms'} value={p.value}>
+                      {p.label}
+                    </option>
+                  ))}
+                  <option value="__custom__">自定义域名</option>
+                </select>
                 <input
                   id="cfg-reym"
                   type="text"
                   value={config.reym}
                   onChange={(e) => onChange('reym', e.target.value)}
+                  placeholder="留空默认 www.microsoft.com"
                   className={`${inputBase} font-mono ${errors.reym ? 'border-red-500' : 'border-slate-300'}`}
                 />
               </div>

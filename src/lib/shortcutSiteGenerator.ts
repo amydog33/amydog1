@@ -1,4 +1,5 @@
 import {
+  REALITY_SNI_PRESETS,
   SINGBOX_PROTOCOLS,
   WARP_COMBO_OPTIONS,
   XRAY_PROTOCOLS,
@@ -47,6 +48,20 @@ export function buildStandaloneShortcutHtml(config: NetBoxKitConfig): string {
   const warpOpts = WARP_COMBO_OPTIONS.map(
     (o) => `            <option value="${o.value}"${config.warpMode === o.value ? ' selected' : ''}>${escapeHtml(o.label)}</option>`,
   ).join('\n');
+
+  const trimmedReym = config.reym.trim();
+  const reymPresetVal =
+    trimmedReym === '' || trimmedReym === 'www.microsoft.com'
+      ? ''
+      : REALITY_SNI_PRESETS.some((p) => p.value === trimmedReym)
+        ? trimmedReym
+        : '__custom__';
+  const reymOpts = [
+    ...REALITY_SNI_PRESETS.map(
+      (o) => `                <option value="${escapeHtml(o.value)}"${reymPresetVal === o.value ? ' selected' : ''}>${escapeHtml(o.label)}</option>`,
+    ),
+    `                <option value="__custom__"${reymPresetVal === '__custom__' ? ' selected' : ''}>自定义域名（下方输入）</option>`,
+  ].join('\n');
 
   const argoTargetVal = config.argoMode === 'off' ? 'vmpt' : config.argoTarget;
   const subPortVal = config.subPort > 0 ? String(config.subPort) : '';
@@ -333,8 +348,11 @@ ${warpOpts}
               <input id="f-name" class="input" value="${escapeHtml(config.nodeName)}" placeholder="输入则直接用作节点名（不加后缀）" />
             </div>
             <div class="field">
-              <label for="f-reym"><span>Reality 伪装域名</span><span class="key">reym</span></label>
-              <input id="f-reym" class="input" value="${escapeHtml(config.reym)}" placeholder="留空默认 www.microsoft.com" />
+              <label for="f-reym-preset"><span>Reality 伪装域名</span><span class="key">reym</span></label>
+              <select id="f-reym-preset" class="select" aria-label="Reality 伪装域名列表">
+${reymOpts}
+              </select>
+              <input id="f-reym" class="input" style="margin-top:6px" value="${escapeHtml(config.reym)}" placeholder="留空默认 www.microsoft.com（或选上方列表）" aria-label="自定义 Reality 伪装域名" />
             </div>
             <div class="field">
               <label for="f-hyjpt"><span>Hysteria2 端口跳跃</span><span class="key">hyjpt</span></label>
@@ -637,6 +655,17 @@ ${warpOpts}
         }
       }
 
+      const REYM_PRESET_VALUES = ${JSON.stringify(REALITY_SNI_PRESETS.map((p) => p.value).filter(Boolean))};
+      function syncReymSelect() {
+        const inp = document.getElementById('f-reym');
+        const sel = document.getElementById('f-reym-preset');
+        if (!inp || !sel) return;
+        const v = inp.value.trim();
+        if (!v || v === 'www.microsoft.com') sel.value = '';
+        else if (REYM_PRESET_VALUES.includes(v)) sel.value = v;
+        else sel.value = '__custom__';
+      }
+
       function parseBack(text) {
         const re = /\\b([a-zA-Z_][a-zA-Z0-9_]*)=(?:"([^"]*)"|'([^']*)'|([^\\s;|&)]+))/g;
         const pairs = [];
@@ -685,6 +714,7 @@ ${warpOpts}
             document.getElementById('f-' + k).value = v;
           }
         });
+        syncReymSelect();
         ensureArgoTargetChecked();
         render();
         toast('已反向解析粘贴的命令参数');
@@ -773,8 +803,20 @@ ${warpOpts}
         toast('已在本地生成随机 UUID');
       });
 
+      document.getElementById('f-reym-preset').addEventListener('change', (e) => {
+        const val = e.target.value;
+        const inp = document.getElementById('f-reym');
+        if (val === '__custom__') {
+          if (inp) inp.focus();
+          return;
+        }
+        if (inp) inp.value = val;
+        render();
+      });
+      document.getElementById('f-reym').addEventListener('input', syncReymSelect);
+
       document.querySelectorAll('input, select').forEach((el) => {
-        if (el.id === 'cmd-out') return;
+        if (el.id === 'cmd-out' || el.id === 'f-reym-preset') return;
         el.addEventListener('change', render);
         el.addEventListener('input', render);
       });
@@ -814,6 +856,7 @@ ${warpOpts}
         ['f-uuid','f-name','f-reym','f-hyjpt','f-cdnym','f-cfip','f-subid','f-subpt','f-agn','f-agk'].forEach((id) => {
           document.getElementById(id).value = '';
         });
+        document.getElementById('f-reym-preset').value = '';
         document.getElementById('f-warp').value = '';
         document.getElementById('f-ippz').value = 'auto';
         document.getElementById('f-oap').value = 'no';
@@ -825,6 +868,7 @@ ${warpOpts}
         toast('已清空全部参数');
       });
 
+      syncReymSelect();
       render();
     })();
   </script>

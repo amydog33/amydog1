@@ -20,7 +20,7 @@ import {
 import { generateAllFiles } from './generators';
 import { runSecurityAudit } from './securityAudit';
 import { buildZipArchive, crc32 } from './zipBuilder';
-import { DEFAULT_CONFIG, WARP_COMBO_OPTIONS } from '../types/netboxkit';
+import { DEFAULT_CONFIG, REALITY_SNI_PRESETS, WARP_COMBO_OPTIONS } from '../types/netboxkit';
 
 test('sha256Hex matches FIPS 180-4 vectors', () => {
   assert.equal(sha256Hex(''), 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
@@ -273,6 +273,13 @@ test('DEFAULT_CONFIG starts completely blank and generated files use dark theme 
   assert.ok(html.includes('--bg: #0b110f;'));
   assert.ok(html.includes('noindex, nofollow'));
   assert.ok(html.includes("document.querySelectorAll('[data-port]')"));
+  assert.ok(html.includes('id="f-reym-preset"'));
+  assert.equal(REALITY_SNI_PRESETS[0].value, '');
+  assert.ok(REALITY_SNI_PRESETS[0].label.includes('www.microsoft.com'));
+  assert.ok(REALITY_SNI_PRESETS.some((p) => p.value === 'www.cisco.com'));
+  assert.ok(REALITY_SNI_PRESETS.some((p) => p.value === 'www.jetbrains.com'));
+  assert.ok(html.includes('www.cisco.com'));
+  assert.ok(html.includes('www.qt.io'));
   assert.equal(/\bchecked\s*\/>/.test(html.replace(/name="tool"[^>]*>/g, '')), false);
   const robots = files.find((f) => f.path === 'robots.txt')!.content;
   assert.ok(robots.includes('Disallow: /'));

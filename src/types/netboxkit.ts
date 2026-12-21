@@ -169,6 +169,32 @@ export interface SavedProfile {
 
 export const CLOUDFLARE_WARP_PUBLIC_KEY = 'bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=';
 
+export interface RealitySniPreset {
+  value: string;
+  label: string;
+}
+
+/**
+ * Reality 伪装域名预设列表（默认留空即使用微软 www.microsoft.com；
+ * 其余均筛选自支持 TLS 1.3 + HTTP/2 且相对小众、国际合规安全的企业/开源基础设施域名）
+ */
+export const REALITY_SNI_PRESETS: RealitySniPreset[] = [
+  { value: '', label: '默认 · www.microsoft.com（微软）' },
+  { value: 'www.cisco.com', label: 'www.cisco.com（思科企业网络）' },
+  { value: 'www.oracle.com', label: 'www.oracle.com（甲骨文）' },
+  { value: 'www.sap.com', label: 'www.sap.com（SAP 企业软件）' },
+  { value: 'www.siemens.com', label: 'www.siemens.com（西门子工业）' },
+  { value: 'www.jetbrains.com', label: 'www.jetbrains.com（JetBrains 开发）' },
+  { value: 'www.qt.io', label: 'www.qt.io（Qt 跨平台框架）' },
+  { value: 'www.canonical.com', label: 'www.canonical.com（Canonical / Ubuntu）' },
+  { value: 'www.redhat.com', label: 'www.redhat.com（Red Hat 红帽）' },
+  { value: 'www.unity.com', label: 'www.unity.com（Unity 引擎）' },
+  { value: 'www.arduino.cc', label: 'www.arduino.cc（Arduino 开源硬件）' },
+  { value: 'www.synology.com', label: 'www.synology.com（群晖 Synology）' },
+  { value: 'www.asus.com', label: 'www.asus.com（华硕国际）' },
+  { value: 'www.logitech.com', label: 'www.logitech.com（罗技国际）' },
+];
+
 export const DEFAULT_CONFIG: NetBoxKitConfig = {
   repoUrl: 'https://github.com/amydog33/amydog1',
   repoBranch: 'main',
