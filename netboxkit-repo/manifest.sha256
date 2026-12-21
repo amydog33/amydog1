@@ -2,7 +2,7 @@
 # Repository: https://github.com/amydog33/amydog1 (main)
 # Verify on VPS: sha256sum -c manifest.sha256
 8236e2061bc61f012fc124099715d018ab9d226eafe78d86daa9d1a4b5938ca6  index.html
-b4bc5e37c301c31d97c011f0b8c08fb26bc8f5b7335c498cfbfe67721145e686  netbox.sh
+65e76a3d1f2ecfd4bdd933e378de8d430ea73b761f145001a004045cdf13cd71  netbox.sh
 42c84b66d1179819a7140a024cac9800b876cc08e1af9aaf85768111b9a0d26c  scripts/update-upstream-hashes.sh
 3808c5c4c44e50c1c2df1376bca2f8ed08c05da67c5b3e10f97cb7647ee35079  paas.sh
 5fc1b540c65f6bcf32dc39cf51b0a092ffea993107f748545825ebc8b9e87317  paash.sh
