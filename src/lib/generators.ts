@@ -2288,27 +2288,27 @@ show_nodes_and_status() {
   fi
 
   local active_ports=()
-  [[ -n "\${VLPT}" ]] && active_ports+=("VLPT|\${VLPT}|TCP|VLESS-TCP-Reality")
-  [[ -n "\${XHPT}" ]] && active_ports+=("XHPT|\${XHPT}|TCP|VLESS-XHTTP-Reality")
-  [[ -n "\${VXPT}" ]] && active_ports+=("VXPT|\${VXPT}|TCP|VLESS-XHTTP")
-  [[ -n "\${VWPT}" ]] && active_ports+=("VWPT|\${VWPT}|TCP|VLESS-WS")
-  [[ -n "\${XUPT}" ]] && active_ports+=("XUPT|\${XUPT}|UDP|VLESS-XHTTP-UDP")
-  [[ -n "\${XCPT}" ]] && active_ports+=("XCPT|\${XCPT}|TCP+UDP|VLESS-XHTTP-Dual")
-  [[ -n "\${VMPT}" ]] && active_ports+=("VMPT|\${VMPT}|TCP|VMess-WS")
-  [[ -n "\${HYPT}" ]] && active_ports+=("HYPT|\${HYPT}|UDP|Hysteria2")
-  [[ -n "\${TUPT}" ]] && active_ports+=("TUPT|\${TUPT}|UDP|Tuic-v5")
-  [[ -n "\${ANPT}" ]] && active_ports+=("ANPT|\${ANPT}|TCP|AnyTLS")
-  [[ -n "\${SNPT}" ]] && active_ports+=("SNPT|\${SNPT}|TCP|Snell-v6")
-  [[ -n "\${NVPT}" ]] && active_ports+=("NVPT|\${NVPT}|TCP|Naiveproxy")
-  [[ -n "\${ARPT}" ]] && active_ports+=("ARPT|\${ARPT}|TCP|Any-Reality")
-  [[ -n "\${SSPT}" ]] && active_ports+=("SSPT|\${SSPT}|TCP|Shadowsocks-2022")
-  [[ -n "\${SOPT}" ]] && active_ports+=("SOPT|\${SOPT}|TCP|Socks5(回环)")
+  [[ -n "\${VLPT}" ]] && active_ports+=("\${VLPT}|TCP|VLESS-TCP-Reality")
+  [[ -n "\${XHPT}" ]] && active_ports+=("\${XHPT}|TCP|VLESS-XHTTP-Reality")
+  [[ -n "\${VXPT}" ]] && active_ports+=("\${VXPT}|TCP|VLESS-XHTTP")
+  [[ -n "\${VWPT}" ]] && active_ports+=("\${VWPT}|TCP|VLESS-WS")
+  [[ -n "\${XUPT}" ]] && active_ports+=("\${XUPT}|UDP|VLESS-XHTTP-UDP")
+  [[ -n "\${XCPT}" ]] && active_ports+=("\${XCPT}|TCP+UDP|VLESS-XHTTP-Dual")
+  [[ -n "\${VMPT}" ]] && active_ports+=("\${VMPT}|TCP|VMess-WS")
+  [[ -n "\${HYPT}" ]] && active_ports+=("\${HYPT}|UDP|Hysteria2")
+  [[ -n "\${TUPT}" ]] && active_ports+=("\${TUPT}|UDP|Tuic-v5")
+  [[ -n "\${ANPT}" ]] && active_ports+=("\${ANPT}|TCP|AnyTLS")
+  [[ -n "\${SNPT}" ]] && active_ports+=("\${SNPT}|TCP|Snell-v6")
+  [[ -n "\${NVPT}" ]] && active_ports+=("\${NVPT}|TCP|Naiveproxy")
+  [[ -n "\${ARPT}" ]] && active_ports+=("\${ARPT}|TCP|Any-Reality")
+  [[ -n "\${SSPT}" ]] && active_ports+=("\${SSPT}|TCP|Shadowsocks-2022")
+  [[ -n "\${SOPT}" ]] && active_ports+=("\${SOPT}|TCP|Socks5(回环)")
 
   if (( \${#active_ports[@]} > 0 )); then
     printf "\\n%b【本机端口监听与状态】%b\\n" "\${C_BOLD}" "\${C_RESET}"
-    local port_item k pt pr name is_on
+    local port_item pt pr name is_on
     for port_item in "\${active_ports[@]}"; do
-      IFS='|' read -r k pt pr name <<< "\${port_item}"
+      IFS='|' read -r pt pr name <<< "\${port_item}"
       is_on="no"
       if command -v ss >/dev/null 2>&1; then
         if ss -tuln 2>/dev/null | grep -qE ":\${pt}([[:space:]]|\$)"; then
