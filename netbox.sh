@@ -304,7 +304,11 @@ zf_path, out_dir = sys.argv[1], sys.argv[2]
 with zipfile.ZipFile(zf_path) as zf:
     for name in ("xray", "geoip.dat", "geosite.dat"):
         if name in zf.namelist():
-            with zf.open(name) as src, open(os.path.join(out_dir, name), "wb") as dst:
+            dst_path = os.path.join(out_dir, name)
+            if os.path.exists(dst_path):
+                try: os.remove(dst_path)
+                except OSError: pass
+            with zf.open(name) as src, open(dst_path, "wb") as dst:
                 dst.write(src.read())
 PYUNZIP
   elif command -v perl >/dev/null 2>&1 && command -v gzip >/dev/null 2>&1; then
@@ -329,12 +333,14 @@ while ($pos < $cd_off + $cd_size) {
     my ($lnlen, $lelen) = unpack("vv", substr($data, $lhoff + 26, 4));
     my $payload = substr($data, $lhoff + 30 + $lnlen + $lelen, $csize);
     my $dest = "$out/$name";
+    unlink $dest if -e $dest;
     if ($comp == 0) {
         open my $of, ">:raw", $dest or die $!; print $of $payload; close $of;
     } elsif ($comp == 8) {
         open my $gf, ">:raw", "$dest.gz" or die $!;
         print $gf $gz_hdr . $payload;
         close $gf;
+        unlink $dest if -e $dest;
         system("sh", "-c", q{gzip -dc < "$1" > "$2" 2>/dev/null}, "_", "$dest.gz", $dest);
         unlink "$dest.gz";
         die "size mismatch for $name" if (-s $dest || 0) != $usize;
@@ -351,10 +357,13 @@ while ($pos < $cd_off + $cd_size) {
 }
 
 install_xray() {
-  local force="${1:-}" arch x_arch tmp expected var_name
+  local force="${1:-}" arch x_arch tmp expected var_name dat
   if [[ "${force}" != "force" && -x "${BIN_DIR}/xray" ]] && "${BIN_DIR}/xray" version 2>/dev/null | grep -qF "${XRAY_VERSION#v}"; then
     c_info "Xray-core ${XRAY_VERSION} 已安装，跳过重复下载。"
     return 0
+  fi
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl stop netboxkit-xray.service 2>/dev/null || true
   fi
   arch="$(detect_arch)"
   load_pinned_hashes
@@ -368,8 +377,16 @@ install_xray() {
     expected="$(awk -F'= *' '/^SHA2-256=/{print $2; exit}' "${tmp}/xray.zip.dgst" | tr -d '\r ')"
   fi
   verify_sha256 "${tmp}/xray.zip" "${expected}"
-  extract_xray_zip "${tmp}/xray.zip" "${BIN_DIR}"
-  chmod 0755 "${BIN_DIR}/xray"
+  mkdir -p "${tmp}/unpacked"
+  extract_xray_zip "${tmp}/xray.zip" "${tmp}/unpacked"
+  if [[ -f "${tmp}/unpacked/xray" ]]; then
+    install -m 0755 "${tmp}/unpacked/xray" "${BIN_DIR}/xray"
+  fi
+  for dat in geoip.dat geosite.dat; do
+    if [[ -f "${tmp}/unpacked/${dat}" ]]; then
+      install -m 0644 "${tmp}/unpacked/${dat}" "${BIN_DIR}/${dat}"
+    fi
+  done
   rm -rf "${tmp}"
   c_ok "Xray-core 安装完成"
 }
@@ -379,6 +396,9 @@ install_singbox() {
   if [[ "${force}" != "force" && -x "${BIN_DIR}/sing-box" ]] && "${BIN_DIR}/sing-box" version 2>/dev/null | grep -qF "${SINGBOX_VER_NUM}"; then
     c_info "sing-box ${SINGBOX_VERSION} 已安装，跳过重复下载。"
     return 0
+  fi
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl stop netboxkit-singbox.service 2>/dev/null || true
   fi
   arch="$(detect_arch)"
   load_pinned_hashes
@@ -403,6 +423,9 @@ install_cloudflared() {
   if [[ "${force}" != "force" && -x "${BIN_DIR}/cloudflared" ]] && "${BIN_DIR}/cloudflared" --version 2>/dev/null | grep -qF "${CLOUDFLARED_VERSION}"; then
     c_info "cloudflared ${CLOUDFLARED_VERSION} 已安装，跳过重复下载。"
     return 0
+  fi
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl stop netboxkit-argo.service 2>/dev/null || true
   fi
   arch="$(detect_arch)"
   load_pinned_hashes
