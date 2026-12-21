@@ -1275,7 +1275,7 @@ _parse_and_print_node() {
   printf "%b[节点 %d] %s (%s)%b\n" "${C_BOLD}" "${idx}" "${name}" "${scheme}" "${C_RESET}"
   [[ -n "${host_port}" ]] && printf "  ● 节点地址 : %s\n" "${host_port}"
   [[ -n "${detail}" ]] && printf "  ● 协议特性 : %s\n" "${detail}"
-  printf '%s\n' "${link}"
+  printf '%s\n\n' "${link}"
 }
 
 show_nodes_and_status() {
