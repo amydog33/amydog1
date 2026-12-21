@@ -564,37 +564,47 @@ ${warpOpts}
         return { allOn };
       }
 
+      function escShell(s) {
+        var bt = String.fromCharCode(96);
+        return String(s)
+          .replace(/[\\r\\n\\0]/g, '')
+          .split('\\\\').join('\\\\\\\\')
+          .split('"').join('\\\\"')
+          .split('$').join('\\\\$')
+          .split(bt).join('\\\\' + bt);
+      }
+
       function collectVars() {
         const vars = [];
         PROTO_KEYS.forEach((k) => {
           const chk = document.querySelector('[data-proto="' + k + '"]');
           const inp = document.querySelector('[data-port="' + k + '"]');
-          if (chk && chk.checked) vars.push(k + '="' + (inp.value.trim() || '') + '"');
+          if (chk && chk.checked) vars.push(k + '="' + escShell(inp.value.trim() || '') + '"');
         });
         const g = (id) => document.getElementById(id).value.trim();
         const hyChk = document.querySelector('[data-proto="hypt"]');
-        if (g('f-uuid')) vars.push('uuid="' + g('f-uuid') + '"');
-        if (g('f-reym')) vars.push('reym="' + g('f-reym') + '"');
-        if (hyChk && hyChk.checked && g('f-hyjpt')) vars.push('hyjpt="' + g('f-hyjpt') + '"');
-        if (g('f-cdnym')) vars.push('cdnym="' + g('f-cdnym') + '"');
-        if (g('f-cfip')) vars.push('cfip="' + g('f-cfip') + '"');
-        if (g('f-warp')) vars.push('warp="' + g('f-warp') + '"');
-        if (g('f-ippz') && g('f-ippz') !== 'auto') vars.push('ippz="' + g('f-ippz') + '"');
+        if (g('f-uuid')) vars.push('uuid="' + escShell(g('f-uuid')) + '"');
+        if (g('f-reym')) vars.push('reym="' + escShell(g('f-reym')) + '"');
+        if (hyChk && hyChk.checked && g('f-hyjpt')) vars.push('hyjpt="' + escShell(g('f-hyjpt')) + '"');
+        if (g('f-cdnym')) vars.push('cdnym="' + escShell(g('f-cdnym')) + '"');
+        if (g('f-cfip')) vars.push('cfip="' + escShell(g('f-cfip')) + '"');
+        if (g('f-warp')) vars.push('warp="' + escShell(g('f-warp')) + '"');
+        if (g('f-ippz') && g('f-ippz') !== 'auto') vars.push('ippz="' + escShell(g('f-ippz')) + '"');
         if (g('f-oap') === 'yes') vars.push('oap="yes"');
-        if (g('f-name')) vars.push('name="' + g('f-name') + '"');
+        if (g('f-name')) vars.push('name="' + escShell(g('f-name')) + '"');
         if (g('f-sub') === 'yes') {
           vars.push('sub="yes"');
-          if (g('f-subid')) vars.push('subid="' + g('f-subid') + '"');
-          if (g('f-subpt')) vars.push('subpt="' + g('f-subpt') + '"');
+          if (g('f-subid')) vars.push('subid="' + escShell(g('f-subid')) + '"');
+          if (g('f-subpt')) vars.push('subpt="' + escShell(g('f-subpt')) + '"');
         }
         const argoMode = g('f-argo-mode');
         if (argoMode && argoMode !== 'off') {
-          vars.push('argo="' + (g('f-argo-target') || 'vmpt') + '"');
-          vars.push('argo_mode="' + argoMode + '"');
+          vars.push('argo="' + escShell(g('f-argo-target') || 'vmpt') + '"');
+          vars.push('argo_mode="' + escShell(argoMode) + '"');
           if (g('f-agqc') === 'quic') vars.push('agqc="quic"');
           if (argoMode === 'fixed') {
-            if (g('f-agn')) vars.push('agn="' + g('f-agn') + '"');
-            if (g('f-agk')) vars.push('agk="' + g('f-agk') + '"');
+            if (g('f-agn')) vars.push('agn="' + escShell(g('f-agn')) + '"');
+            if (g('f-agk')) vars.push('agk="' + escShell(g('f-agk')) + '"');
           }
         }
         return vars;

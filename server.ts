@@ -16,9 +16,11 @@ function getRequestOrigin(req: express.Request): string {
     return configured.replace(/\/+$/, '');
   }
   const protoHeader = req.headers['x-forwarded-proto'];
-  const proto = typeof protoHeader === 'string' ? protoHeader.split(',')[0].trim() : req.protocol || 'http';
-  const host = req.get('host') || `localhost:${port}`;
-  return `${proto}://${host}`;
+  const rawProto = typeof protoHeader === 'string' ? protoHeader.split(',')[0].trim().toLowerCase() : (req.protocol || 'http').toLowerCase();
+  const proto = rawProto === 'https' ? 'https' : 'http';
+  const rawHost = (req.get('host') || '').trim();
+  const safeHost = /^[a-zA-Z0-9.-]+(:\d{1,5})?$/.test(rawHost) ? rawHost : `localhost:${port}`;
+  return `${proto}://${safeHost}`;
 }
 
 function getMimeType(filePath: string): string {

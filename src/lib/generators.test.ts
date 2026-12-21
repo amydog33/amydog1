@@ -376,4 +376,34 @@ test('direct mode binds 0.0.0.0/:: and generates compatible URIs for all 15 prot
   assert.ok(links.includes('socks5://127.0.0.1:1080'));
 });
 
+test('security hardening enforces SHA-256 verification, per-VPS secret isolation, and shell escaping', () => {
+  const escapedCmd = buildOneClickCommand({
+    ...DEFAULT_CONFIG,
+    nodeName: 'test"$(id)`whoami`',
+    vlpt: { enabled: true, port: 443 },
+  });
+  assert.ok(escapedCmd.includes('name="test\\"\\$(id)\\`whoami\\`"'));
 
+  const files = generateAllFiles(DEFAULT_CONFIG);
+  const paas = files.find((f) => f.path === 'paas.sh')!.content;
+  assert.ok(paas.includes('manifest.sha256'));
+  assert.ok(paas.includes('sha256sum'));
+
+  const nodeStart = files.find((f) => f.path === 'container/nodejs/start.sh')!.content;
+  assert.ok(nodeStart.includes('manifest.sha256'));
+  assert.ok(nodeStart.includes('sha256sum'));
+
+  const dockerfile = files.find((f) => f.path === 'Dockerfile')!.content;
+  assert.ok(dockerfile.includes('Xray-linux-${XRAY_ARCH}.zip.dgst'));
+  assert.ok(dockerfile.includes('checksums.txt'));
+
+  const sh = files.find((f) => f.path === 'netbox.sh')!.content;
+  assert.ok(sh.includes('Xray-linux-${x_arch}.zip.dgst'));
+  assert.ok(sh.includes('checksums.txt'));
+  assert.ok(sh.includes('REALITY_SHORT_ID'));
+  assert.ok(sh.includes('sub.id'));
+  assert.ok(sh.includes('_read_kv_file'));
+  assert.ok(sh.includes('<!doctype html><title></title>'));
+  assert.equal(/curl\s+[^#\n]*\s-k(\s|$)/.test(sh), false);
+  assert.equal(/\.bashrc|crontab|\/root\//.test(sh), false);
+});

@@ -1,4 +1,4 @@
-# 完全自控的多核容器镜像（仅拉取官方 Release，严格 TLS 校验）
+# 完全自控的多核容器镜像（仅拉取官方 Release，严格 TLS 1.2+ 与上游 SHA-256 校验）
 FROM alpine:3.21
 
 ARG TARGETARCH=amd64
@@ -18,10 +18,21 @@ RUN set -euo pipefail; \
     esac; \
     curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
       -o /tmp/xray.zip "https://github.com/XTLS/Xray-core/releases/download/${XRAY_VERSION}/Xray-linux-${XRAY_ARCH}.zip"; \
+    curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
+      -o /tmp/xray.zip.dgst "https://github.com/XTLS/Xray-core/releases/download/${XRAY_VERSION}/Xray-linux-${XRAY_ARCH}.zip.dgst"; \
+    XRAY_EXP="$(awk -F'= *' '/^SHA2-256=/{print $2; exit}' /tmp/xray.zip.dgst | tr -d '\r ')"; \
+    XRAY_ACT="$(sha256sum /tmp/xray.zip | awk '{print $1}')"; \
+    [ -n "${XRAY_EXP}" ] && [ "${XRAY_ACT}" = "${XRAY_EXP}" ]; \
     unzip -q -o /tmp/xray.zip xray geoip.dat geosite.dat -d /usr/local/bin; \
-    rm -f /tmp/xray.zip; \
+    rm -f /tmp/xray.zip /tmp/xray.zip.dgst; \
     curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
       -o /tmp/sb.tar.gz "https://github.com/SagerNet/sing-box/releases/download/${SINGBOX_VERSION}/sing-box-${SINGBOX_VER_NUM}-linux-${SB_ARCH}.tar.gz"; \
+    if curl --fail --silent --location --proto '=https' --tlsv1.2 \
+      -o /tmp/sb.sums "https://github.com/SagerNet/sing-box/releases/download/${SINGBOX_VERSION}/checksums.txt" 2>/dev/null; then \
+      SB_EXP="$(awk -v f="sing-box-${SINGBOX_VER_NUM}-linux-${SB_ARCH}.tar.gz" '$2 == f {print $1; exit}' /tmp/sb.sums)"; \
+      [ -z "${SB_EXP}" ] || [ "$(sha256sum /tmp/sb.tar.gz | awk '{print $1}')" = "${SB_EXP}" ]; \
+      rm -f /tmp/sb.sums; \
+    fi; \
     tar -xzf /tmp/sb.tar.gz -C /tmp; \
     mv "/tmp/sing-box-${SINGBOX_VER_NUM}-linux-${SB_ARCH}/sing-box" /usr/local/bin/sing-box; \
     rm -rf /tmp/sb.tar.gz /tmp/sing-box-*; \

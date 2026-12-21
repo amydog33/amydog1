@@ -81,6 +81,15 @@ export const QUICK_ACTIONS: QuickActionMeta[] = [
   { id: 'rep', label: '调整并更新脚本（注：所有变量设置完成后再点击）：rep', hint: '按当前变量重新应用配置并重启' },
 ];
 
+function quoteEnvVal(val: string): string {
+  return val
+    .replace(/[\r\n\0]/g, '')
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/\$/g, '\\$')
+    .replace(/`/g, '\\`');
+}
+
 export function collectEnvAssignments(config: NetBoxKitConfig): string[] {
   const vars: string[] = [];
 
@@ -91,37 +100,37 @@ export function collectEnvAssignments(config: NetBoxKitConfig): string[] {
     }
   }
 
-  if (config.uuid.trim()) vars.push(`uuid="${config.uuid.trim()}"`);
+  if (config.uuid.trim()) vars.push(`uuid="${quoteEnvVal(config.uuid.trim())}"`);
   if (config.reym.trim()) {
-    vars.push(`reym="${config.reym.trim()}"`);
+    vars.push(`reym="${quoteEnvVal(config.reym.trim())}"`);
   }
   if (config.hypt.enabled && config.hyjpt.trim()) {
-    vars.push(`hyjpt="${config.hyjpt.trim()}"`);
+    vars.push(`hyjpt="${quoteEnvVal(config.hyjpt.trim())}"`);
   }
-  if (config.cdnym.trim()) vars.push(`cdnym="${config.cdnym.trim()}"`);
+  if (config.cdnym.trim()) vars.push(`cdnym="${quoteEnvVal(config.cdnym.trim())}"`);
   if (config.cfip.trim()) {
-    vars.push(`cfip="${config.cfip.trim()}"`);
+    vars.push(`cfip="${quoteEnvVal(config.cfip.trim())}"`);
   }
-  if (config.warpMode) vars.push(`warp="${config.warpMode}"`);
-  if (config.ippz !== 'auto') vars.push(`ippz="${config.ippz}"`);
+  if (config.warpMode) vars.push(`warp="${quoteEnvVal(config.warpMode)}"`);
+  if (config.ippz !== 'auto') vars.push(`ippz="${quoteEnvVal(config.ippz)}"`);
   if (config.openAllPorts) vars.push('oap="yes"');
   if (config.nodeName.trim()) {
-    vars.push(`name="${config.nodeName.trim()}"`);
+    vars.push(`name="${quoteEnvVal(config.nodeName.trim())}"`);
   }
 
   if (config.subEnabled) {
     vars.push('sub="yes"');
-    if (config.subId.trim()) vars.push(`subid="${config.subId.trim()}"`);
+    if (config.subId.trim()) vars.push(`subid="${quoteEnvVal(config.subId.trim())}"`);
     if (validatePort(config.subPort)) vars.push(`subpt="${config.subPort}"`);
   }
 
   if (config.argoMode !== 'off') {
-    vars.push(`argo="${config.argoTarget}"`);
-    vars.push(`argo_mode="${config.argoMode}"`);
+    vars.push(`argo="${quoteEnvVal(config.argoTarget)}"`);
+    vars.push(`argo_mode="${quoteEnvVal(config.argoMode)}"`);
     if (config.argoProtocol === 'quic') vars.push('agqc="quic"');
     if (config.argoMode === 'fixed') {
-      if (config.argoDomain.trim()) vars.push(`agn="${config.argoDomain.trim()}"`);
-      if (config.argoToken.trim()) vars.push(`agk="${config.argoToken.trim()}"`);
+      if (config.argoDomain.trim()) vars.push(`agn="${quoteEnvVal(config.argoDomain.trim())}"`);
+      if (config.argoToken.trim()) vars.push(`agk="${quoteEnvVal(config.argoToken.trim())}"`);
     }
   }
 

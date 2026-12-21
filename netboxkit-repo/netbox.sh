@@ -165,6 +165,13 @@ resolve_all_ports() {
   resolve_port_var SSPT "${_RAW_SSPT_SET}" "${SSPT}"
   resolve_port_var SOPT "${_RAW_SOPT_SET}" "${SOPT}"
   [[ -z "${SUB_PORT}" || "${SUB_PORT}" == "0" ]] && SUB_PORT="18080"
+  if ! [[ "${SUB_PORT}" =~ ^[0-9]+$ ]] || (( SUB_PORT < 1 || SUB_PORT > 65535 )); then
+    c_warn "订阅端口无效（${SUB_PORT}），已重置为 18080。"
+    SUB_PORT="18080"
+  fi
+  [[ "${ARGO_PROTO}" == "quic" ]] || ARGO_PROTO="http2"
+  REYM="${REYM//[^a-zA-Z0-9.-]/}"
+  STRICT_SHA256="${STRICT_SHA256:-no}"
 }
 
 require_root() {
@@ -197,12 +204,16 @@ secure_fetch() {
 verify_sha256() {
   local file="$1" expected="$2"
   if [[ -z "${expected}" || "${expected}" == "TODO_"* ]]; then
-    c_warn "未在 ${HASH_FILE} 中锁定该文件 SHA-256，跳过硬阻断校验。"
+    if [[ "${STRICT_SHA256:-no}" == "yes" ]]; then
+      rm -f "${file}"
+      c_err "STRICT_SHA256=yes 已开启，但缺少 SHA-256 预期值，拒绝安装未经校验的二进制。"
+    fi
+    c_warn "未获取到固定 SHA-256 摘要，跳过硬阻断校验（可生成 upstream-hashes.env 启用）。"
     return 0
   fi
   local actual
   actual="$(sha256sum "${file}" | awk '{print $1}')"
-  if [[ "${actual}" != "${expected}" ]]; then
+  if [[ "${actual,,}" != "${expected,,}" ]]; then
     rm -f "${file}"
     c_err "SHA-256 校验失败！期望: ${expected}，实际: ${actual}"
   fi
@@ -210,10 +221,28 @@ verify_sha256() {
 }
 
 load_pinned_hashes() {
-  if [[ -f "${HASH_FILE}" ]]; then
-    # shellcheck source=/dev/null
-    source "${HASH_FILE}"
+  local src_file="${HASH_FILE}" tmp_hash=""
+  if [[ ! -f "${src_file}" && -n "${REPO_RAW_BASE:-}" ]]; then
+    tmp_hash="$(mktemp)"
+    if secure_fetch "${REPO_RAW_BASE}/upstream-hashes.env" "${tmp_hash}" 2>/dev/null; then
+      src_file="${tmp_hash}"
+    else
+      rm -f "${tmp_hash}"
+      tmp_hash=""
+    fi
   fi
+  if [[ -f "${src_file}" ]]; then
+    local line key val
+    while IFS= read -r line || [[ -n "${line}" ]]; do
+      [[ "${line}" =~ ^[[:space:]]*# || -z "${line// }" ]] && continue
+      if [[ "${line}" =~ ^([A-Z0-9_]+)=([a-fA-F0-9]{64})[[:space:]]*$ ]]; then
+        key="${BASH_REMATCH[1]}"
+        val="${BASH_REMATCH[2]}"
+        printf -v "${key}" '%s' "${val}"
+      fi
+    done < "${src_file}"
+  fi
+  [[ -n "${tmp_hash}" ]] && rm -f "${tmp_hash}" || true
 }
 
 install_deps() {
@@ -335,6 +364,9 @@ install_xray() {
   secure_fetch "https://github.com/XTLS/Xray-core/releases/download/${XRAY_VERSION}/Xray-linux-${x_arch}.zip" "${tmp}/xray.zip"
   var_name="XRAY_SHA256_${arch}"
   expected="${!var_name:-}"
+  if [[ -z "${expected}" ]] && secure_fetch "https://github.com/XTLS/Xray-core/releases/download/${XRAY_VERSION}/Xray-linux-${x_arch}.zip.dgst" "${tmp}/xray.zip.dgst" 2>/dev/null; then
+    expected="$(awk -F'= *' '/^SHA2-256=/{print $2; exit}' "${tmp}/xray.zip.dgst" | tr -d '\r ')"
+  fi
   verify_sha256 "${tmp}/xray.zip" "${expected}"
   extract_xray_zip "${tmp}/xray.zip" "${BIN_DIR}"
   chmod 0755 "${BIN_DIR}/xray"
@@ -355,6 +387,9 @@ install_singbox() {
   secure_fetch "https://github.com/SagerNet/sing-box/releases/download/${SINGBOX_VERSION}/sing-box-${SINGBOX_VER_NUM}-linux-${arch}.tar.gz" "${tmp}/sb.tar.gz"
   var_name="SINGBOX_SHA256_${arch}"
   expected="${!var_name:-}"
+  if [[ -z "${expected}" ]] && secure_fetch "https://github.com/SagerNet/sing-box/releases/download/${SINGBOX_VERSION}/checksums.txt" "${tmp}/checksums.txt" 2>/dev/null; then
+    expected="$(awk -v f="sing-box-${SINGBOX_VER_NUM}-linux-${arch}.tar.gz" '$2 == f {print $1; exit}' "${tmp}/checksums.txt")"
+  fi
   verify_sha256 "${tmp}/sb.tar.gz" "${expected}"
   tar -xzf "${tmp}/sb.tar.gz" -C "${tmp}"
   install -m 0755 "${tmp}/sing-box-1.14.0-linux-${arch}/sing-box" "${BIN_DIR}/sing-box" 2>/dev/null || \
@@ -401,6 +436,23 @@ install_wgcf() {
   c_ok "wgcf 安装完成"
 }
 
+_rand_hex() {
+  local bytes="$1"
+  if command -v openssl >/dev/null 2>&1; then
+    openssl rand -hex "${bytes}"
+  elif command -v python3 >/dev/null 2>&1; then
+    python3 -c "import secrets; print(secrets.token_hex(${bytes}))"
+  else
+    od -An -tx1 -N "${bytes}" /dev/urandom | tr -d ' \n'
+  fi
+}
+
+_read_kv_file() {
+  local file="$1" key="$2"
+  [[ -f "${file}" ]] || return 0
+  awk -F'=' -v k="${key}" '$1 == k { val = $2; gsub(/^["\x27]|["\x27]$/, "", val); gsub(/\r/, "", val); print val; exit }' "${file}"
+}
+
 ensure_local_secrets() {
   mkdir -p "${APP_DIR}/xray" "${APP_DIR}/sing-box" "${APP_DIR}/certs" "${APP_DIR}/sub"
   chmod 700 "${APP_DIR}"
@@ -421,11 +473,23 @@ ensure_local_secrets() {
     chmod 600 "${APP_DIR}/uuid"
   fi
 
-  local REALITY_PRIVATE_KEY="" REALITY_PUBLIC_KEY=""
-  if [[ -f "${APP_DIR}/reality.env" ]]; then
-    # shellcheck source=/dev/null
-    source "${APP_DIR}/reality.env"
+  if [[ -z "${SUB_ID}" ]]; then
+    if [[ -s "${APP_DIR}/sub.id" ]]; then
+      SUB_ID="$(cat "${APP_DIR}/sub.id")"
+    else
+      SUB_ID="$(_rand_hex 12)"
+      printf '%s' "${SUB_ID}" > "${APP_DIR}/sub.id"
+      chmod 600 "${APP_DIR}/sub.id"
+    fi
   fi
+
+  local REALITY_PRIVATE_KEY="" REALITY_PUBLIC_KEY="" REALITY_SHORT_ID=""
+  if [[ -f "${APP_DIR}/reality.env" ]]; then
+    REALITY_PRIVATE_KEY="$(_read_kv_file "${APP_DIR}/reality.env" "REALITY_PRIVATE_KEY")"
+    REALITY_PUBLIC_KEY="$(_read_kv_file "${APP_DIR}/reality.env" "REALITY_PUBLIC_KEY")"
+    REALITY_SHORT_ID="$(_read_kv_file "${APP_DIR}/reality.env" "REALITY_SHORT_ID")"
+  fi
+  [[ -z "${REALITY_SHORT_ID}" ]] && REALITY_SHORT_ID="$(_rand_hex 4)"
   if [[ ( -z "${REALITY_PRIVATE_KEY}" || -z "${REALITY_PUBLIC_KEY}" ) && ( -x "${BIN_DIR}/xray" || -x "${BIN_DIR}/sing-box" ) ]]; then
     local keys="" priv="${REALITY_PRIVATE_KEY}" pub="${REALITY_PUBLIC_KEY}"
     if [[ -n "${priv}" && -z "${pub}" && -x "${BIN_DIR}/xray" ]]; then
@@ -444,24 +508,28 @@ ensure_local_secrets() {
     cat > "${APP_DIR}/reality.env" <<EOF
 REALITY_PRIVATE_KEY="${priv}"
 REALITY_PUBLIC_KEY="${pub}"
+REALITY_SHORT_ID="${REALITY_SHORT_ID}"
 EOF
     chmod 600 "${APP_DIR}/reality.env"
   elif [[ ! -f "${APP_DIR}/reality.env" ]]; then
     cat > "${APP_DIR}/reality.env" <<EOF
 REALITY_PRIVATE_KEY=""
 REALITY_PUBLIC_KEY=""
+REALITY_SHORT_ID="${REALITY_SHORT_ID}"
 EOF
     chmod 600 "${APP_DIR}/reality.env"
   fi
 
   if [[ -n "${XUPT}${XCPT}${HYPT}${TUPT}${ANPT}${NVPT}" && ( ! -f "${APP_DIR}/certs/cert.pem" || ! -f "${APP_DIR}/certs/private.key" ) ]]; then
     if command -v openssl >/dev/null 2>&1; then
-      local cert_cn="${REYM:-www.microsoft.com}"
+      local cert_cn="${REYM//[^a-zA-Z0-9.-]/}"
+      [[ -z "${cert_cn}" ]] && cert_cn="www.microsoft.com"
       openssl req -x509 -nodes -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 \
         -keyout "${APP_DIR}/certs/private.key" \
         -out "${APP_DIR}/certs/cert.pem" \
         -days 3650 -subj "/CN=${cert_cn}" >/dev/null 2>&1
       chmod 600 "${APP_DIR}/certs/private.key"
+      chmod 644 "${APP_DIR}/certs/cert.pem"
     else
       c_warn "未检测到 openssl，无法生成本地自签证书（TLS 类入站可能无法启动）。"
     fi
@@ -519,18 +587,20 @@ X_IN_COUNT=0
 S_IN_COUNT=0
 
 build_local_configs_and_links() {
-  # shellcheck source=/dev/null
-  source "${APP_DIR}/reality.env"
+  local REALITY_PRIVATE_KEY="" REALITY_PUBLIC_KEY="" REALITY_SHORT_ID=""
+  REALITY_PRIVATE_KEY="$(_read_kv_file "${APP_DIR}/reality.env" "REALITY_PRIVATE_KEY")"
+  REALITY_PUBLIC_KEY="$(_read_kv_file "${APP_DIR}/reality.env" "REALITY_PUBLIC_KEY")"
+  REALITY_SHORT_ID="$(_read_kv_file "${APP_DIR}/reality.env" "REALITY_SHORT_ID")"
   local ss_key="" snell_psk="" server_ip="" eff_reym="" eff_cfip="" eff_sid=""
   local eff_argo_domain="" eff_cf_host="" cert_pem="${APP_DIR}/certs/cert.pem" cert_key="${APP_DIR}/certs/private.key"
   [[ -f "${APP_DIR}/ss2022.key" ]] && ss_key="$(cat "${APP_DIR}/ss2022.key")"
   [[ -f "${APP_DIR}/snell.psk" ]] && snell_psk="$(cat "${APP_DIR}/snell.psk")"
-  [[ -z "${SUB_ID}" ]] && SUB_ID="${UUID}"
+  [[ -z "${SUB_ID}" ]] && SUB_ID="$(_rand_hex 12)"
   [[ -z "${SUB_PORT}" || "${SUB_PORT}" == "0" ]] && SUB_PORT="18080"
   eff_reym="${REYM:-www.microsoft.com}"
   eff_cfip="${CFIP:-www.visa.com.sg}"
   eff_cf_host="${CDNYM:-${eff_cfip}}"
-  eff_sid="${SHORT_ID:-a1b2c3d4}"
+  eff_sid="${SHORT_ID:-${REALITY_SHORT_ID:-$(_rand_hex 4)}}"
   eff_argo_domain="${ARGO_DOMAIN:-<TRYCLOUDFLARE_DOMAIN>}"
 
   _node_label() {
@@ -547,7 +617,7 @@ build_local_configs_and_links() {
     (cd "${APP_DIR}" && wgcf register --accept-tos >/dev/null 2>&1 && wgcf generate >/dev/null 2>&1 && chmod 600 wgcf-account.toml wgcf-profile.conf) || c_warn "WARP 自动注册失败，暂回退直连出站（可稍后重试）。"
   fi
 
-  server_ip="$(curl --fail --silent --max-time 4 https://api.ipify.org 2>/dev/null || curl --fail --silent --max-time 4 https://ifconfig.me 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}' || echo '<SERVER_IP>')"
+  server_ip="$(curl --fail --silent --proto '=https' --tlsv1.2 --max-time 4 https://api.ipify.org 2>/dev/null || curl --fail --silent --proto '=https' --tlsv1.2 --max-time 4 https://ifconfig.me 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}' || echo '<SERVER_IP>')"
 
   local j_uuid j_reym j_sid j_rpriv j_cert j_key j_ss_key j_snell
   j_uuid="$(json_esc "${UUID}")"
@@ -934,6 +1004,9 @@ ExecStart=${cf_cmd}
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true
+ProtectSystem=strict
+ReadOnlyPaths=${APP_DIR}
+PrivateTmp=true
 
 [Install]
 WantedBy=multi-user.target
@@ -978,8 +1051,12 @@ EOF
     if [[ -z "${sub_cmd}" ]]; then
       c_warn "未检测到 python3 或 busybox httpd，已生成静态订阅文件 ${APP_DIR}/sub/${SUB_ID}/sub（跳过 HTTP 监听）。"
     else
-      [[ -z "${SUB_ID}" ]] && SUB_ID="${UUID}"
+      [[ -z "${SUB_ID}" ]] && SUB_ID="$(_rand_hex 12)"
       [[ -z "${SUB_PORT}" || "${SUB_PORT}" == "0" ]] && SUB_PORT="18080"
+      mkdir -p "${APP_DIR}/sub/${SUB_ID}"
+      printf '<!doctype html><title></title>\n' > "${APP_DIR}/sub/index.html"
+      printf '<!doctype html><title></title>\n' > "${APP_DIR}/sub/${SUB_ID}/index.html"
+      chmod 600 "${APP_DIR}/sub/index.html" "${APP_DIR}/sub/${SUB_ID}/index.html" "${APP_DIR}/sub/${SUB_ID}/sub" 2>/dev/null || true
       cat > /etc/systemd/system/netboxkit-sub.service <<EOF
 [Unit]
 Description=NetBoxKit Local Subscription HTTP
@@ -991,15 +1068,17 @@ WorkingDirectory=${APP_DIR}/sub
 ExecStart=${sub_cmd}
 Restart=on-failure
 NoNewPrivileges=true
+ProtectSystem=strict
+ReadOnlyPaths=${APP_DIR}/sub
+PrivateTmp=true
 
 [Install]
 WantedBy=multi-user.target
 EOF
-      mkdir -p "${APP_DIR}/sub/${SUB_ID}"
       systemctl daemon-reload
       systemctl enable netboxkit-sub.service >/dev/null 2>&1 || true
       systemctl restart netboxkit-sub.service
-      c_ok "本地订阅服务仅监听 127.0.0.1:${SUB_PORT}/${SUB_ID}/"
+      c_ok "本地订阅服务仅监听 127.0.0.1:${SUB_PORT}/${SUB_ID}/（已禁用目录索引）"
     fi
   else
     systemctl disable --now netboxkit-sub.service 2>/dev/null || true
@@ -1029,6 +1108,10 @@ show_nodes_and_status() {
     echo "--- 节点模板 ---"
     cat "${APP_DIR}/sub-links.txt"
   fi
+  if [[ "${SUB_ENABLED}" == "yes" && -n "${SUB_ID}" ]]; then
+    echo "--- 本地回环订阅地址（仅本机 SSH 转发可用） ---"
+    echo "http://127.0.0.1:${SUB_PORT:-18080}/${SUB_ID}/sub"
+  fi
   if command -v ss >/dev/null 2>&1; then
     local active_ports=() p
     for p in "${VLPT}" "${XHPT}" "${VXPT}" "${VWPT}" "${XUPT}" "${XCPT}" "${VMPT}" "${HYPT}" "${TUPT}" "${ANPT}" "${SNPT}" "${NVPT}" "${ARPT}" "${SSPT}" "${SOPT}"; do
@@ -1041,7 +1124,7 @@ show_nodes_and_status() {
     fi
   fi
   echo "--- 出口 Cloudflare Trace ---"
-  curl --fail --silent --max-time 6 https://www.cloudflare.com/cdn-cgi/trace | grep -E '^(ip|loc|warp|colo)=' || true
+  curl --fail --silent --proto '=https' --tlsv1.2 --max-time 6 https://www.cloudflare.com/cdn-cgi/trace | grep -E '^(ip|loc|warp|colo)=' || true
   echo "========================================"
 }
 
@@ -1064,7 +1147,19 @@ install_shortcut() {
   if [[ -f "$0" && "$0" != "${BIN_DIR}/${CMD_ALIAS}" && "$0" != /dev/fd/* ]]; then
     install -m 0755 "$0" "${BIN_DIR}/${CMD_ALIAS}"
   elif [[ ! -x "${BIN_DIR}/${CMD_ALIAS}" && -n "${REPO_RAW_BASE:-}" ]]; then
-    secure_fetch "${REPO_RAW_BASE}/netbox.sh" "${BIN_DIR}/${CMD_ALIAS}" 2>/dev/null && chmod 0755 "${BIN_DIR}/${CMD_ALIAS}" || true
+    local tmp_sc
+    tmp_sc="$(mktemp -d)"
+    if secure_fetch "${REPO_RAW_BASE}/netbox.sh" "${tmp_sc}/netbox.sh" 2>/dev/null && secure_fetch "${REPO_RAW_BASE}/manifest.sha256" "${tmp_sc}/manifest.sha256" 2>/dev/null; then
+      local exp_sc act_sc
+      exp_sc="$(awk '$2 == "netbox.sh" {print $1; exit}' "${tmp_sc}/manifest.sha256")"
+      act_sc="$(sha256sum "${tmp_sc}/netbox.sh" | awk '{print $1}')"
+      if [[ -n "${exp_sc}" && "${act_sc}" == "${exp_sc}" ]]; then
+        install -m 0755 "${tmp_sc}/netbox.sh" "${BIN_DIR}/${CMD_ALIAS}"
+      else
+        c_warn "快捷命令安装失败：netbox.sh SHA-256 与 manifest.sha256 不一致。"
+      fi
+    fi
+    rm -rf "${tmp_sc}"
   fi
 }
 
