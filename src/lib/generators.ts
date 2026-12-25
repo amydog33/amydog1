@@ -1270,11 +1270,23 @@ install_deps() {
 
   c_info "检测到缺失依赖 (\${missing_pkgs[*]})，正在安装..."
   if command -v apt-get >/dev/null 2>&1; then
-    if ! DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "\${missing_pkgs[@]}" >/dev/null 2>&1; then
+    # 优先直接用现有软件包索引安装，避免在低内存 VPS 上做无谓的 apt-get update。
+    if ! DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \\
+      -o Acquire::Languages=none "\${missing_pkgs[@]}"; then
+      local mem_available_kb="0"
+      if [[ -r /proc/meminfo ]]; then
+        mem_available_kb="$(awk '/^MemAvailable:/ {print $2; exit}' /proc/meminfo)"
+        mem_available_kb="\${mem_available_kb:-0}"
+      fi
+      if (( mem_available_kb > 0 && mem_available_kb < 153600 )); then
+        c_err "可用内存仅 $((mem_available_kb / 1024)) MiB，已放弃 apt-get update 以免被系统 OOM 终止。请先添加 Swap 或手动安装: \${missing_pkgs[*]}"
+      fi
+      c_info "现有软件包索引无法完成安装，正在精简更新索引（已关闭多语言与差异索引）..."
       DEBIAN_FRONTEND=noninteractive apt-get update -y \\
         -o Acquire::Languages=none \\
         -o Acquire::PDiffs=false \\
-        -o Acquire::GzipIndexes=true || c_err "apt-get update 失败（机器内存过低），请先手动安装: \${missing_pkgs[*]}"
+        -o Acquire::GzipIndexes=true \\
+        -o Acquire::Retries=1 || c_err "apt-get update 失败（可能内存不足被系统终止或软件源不可达），请先手动安装: \${missing_pkgs[*]}"
       DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \\
         -o Acquire::Languages=none "\${missing_pkgs[@]}"
     fi
@@ -2373,20 +2385,47 @@ uninstall_all() {
 }
 
 install_shortcut() {
-  if [[ -f "$0" && "$0" != "\${BIN_DIR}/\${CMD_ALIAS}" && "$0" != /dev/fd/* ]]; then
-    install -m 0755 "$0" "\${BIN_DIR}/\${CMD_ALIAS}"
-  elif [[ ! -x "\${BIN_DIR}/\${CMD_ALIAS}" && -n "\${REPO_RAW_BASE:-}" ]]; then
+  local action="\${1:-install}"
+  local installed="\${BIN_DIR}/\${CMD_ALIAS}"
+
+  # 直接执行本地脚本文件时，把当前脚本自身安装为快捷命令（临时文件 + mv 原子替换）。
+  if [[ -f "$0" && "$0" != "\${installed}" && "$0" != /dev/fd/* ]]; then
+    local tmp_local="\${installed}.new.$$"
+    if install -m 0755 "$0" "\${tmp_local}" && mv -f "\${tmp_local}" "\${installed}"; then
+      return 0
+    fi
+    rm -f "\${tmp_local}"
+    c_warn "快捷命令安装失败：无法写入 \${installed}（请检查 \${BIN_DIR} 写权限）"
+    return 0
+  fi
+
+  # 通过 bash <(curl ...) 进程替换执行，或执行 install/rep 时，
+  # 从仓库拉取最新版并核对 manifest.sha256 后原子替换已安装的快捷命令。
+  # 修复旧版 /usr/local/bin/nbk 存在时永远不更新自己的问题。
+  if [[ "$0" == /dev/fd/* || "\${action}" == "install" || "\${action}" == "rep" ]]; then
+    [[ -n "\${REPO_RAW_BASE:-}" ]] || return 0
     local tmp_sc
     tmp_sc="$(mktemp -d)"
     if secure_fetch "\${REPO_RAW_BASE}/netbox.sh" "\${tmp_sc}/netbox.sh" 2>/dev/null && secure_fetch "\${REPO_RAW_BASE}/manifest.sha256" "\${tmp_sc}/manifest.sha256" 2>/dev/null; then
-      local exp_sc act_sc
+      local exp_sc act_sc cur_sc
       exp_sc="$(awk '$2 == "netbox.sh" {print $1; exit}' "\${tmp_sc}/manifest.sha256")"
       act_sc="$(sha256sum "\${tmp_sc}/netbox.sh" | awk '{print $1}')"
       if [[ -n "\${exp_sc}" && "\${act_sc}" == "\${exp_sc}" ]]; then
-        install -m 0755 "\${tmp_sc}/netbox.sh" "\${BIN_DIR}/\${CMD_ALIAS}"
+        cur_sc="$(sha256sum "\${installed}" 2>/dev/null | awk '{print $1}' || true)"
+        if [[ "\${cur_sc}" != "\${act_sc}" ]]; then
+          local tmp_sc_install="\${installed}.new.$$"
+          if install -m 0755 "\${tmp_sc}/netbox.sh" "\${tmp_sc_install}" && mv -f "\${tmp_sc_install}" "\${installed}"; then
+            c_ok "快捷命令已更新: \${installed}"
+          else
+            rm -f "\${tmp_sc_install}"
+            c_warn "快捷命令更新失败：无法写入 \${installed}"
+          fi
+        fi
       else
         c_warn "快捷命令安装失败：netbox.sh SHA-256 与 manifest.sha256 不一致。"
       fi
+    else
+      c_warn "快捷命令安装失败：无法从仓库下载 netbox.sh 或 manifest.sha256。"
     fi
     rm -rf "\${tmp_sc}"
   fi
@@ -2431,8 +2470,8 @@ EOF
 
 main() {
   require_root
-  install_shortcut
   local action="\${1:-install}"
+  install_shortcut "\${action}"
   case "\${action}" in
     install|rep) run_install_flow; exit 0 ;;
     list|status) show_nodes_and_status; exit 0 ;;
